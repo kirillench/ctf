@@ -1,0 +1,140 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { useNavigate } from "react-router-dom";
+import { api, ApiError, type Me } from "../api";
+import { useSession } from "../session";
+import { Alert, Field } from "../components/ui";
+
+const SCHOOL_GRADES = [5, 6, 7, 8, 9, 10, 11];
+const COLLEGE_COURSES = [1, 2, 3, 4];
+
+type Form = {
+  last_name: string; first_name: string; middle_name: string; nickname: string; phone: string;
+  edu_type: string; region: string; city: string; institution: string; grade: string; accept_pd: boolean;
+};
+
+export default function ProfilePage() {
+  const { me, refresh } = useSession();
+  const navigate = useNavigate();
+  const [form, setForm] = useState<Form | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!me || form) return;
+    const p = me.profile;
+    setForm({
+      last_name: p?.last_name ?? "", first_name: p?.first_name ?? "", middle_name: p?.middle_name ?? "",
+      nickname: p?.nickname ?? "", phone: p?.phone_display ?? "", edu_type: p?.edu_type ?? "",
+      region: p?.region ?? "", city: p?.city ?? "", institution: p?.institution ?? "",
+      grade: p?.grade ? String(p.grade) : "", accept_pd: false,
+    });
+  }, [me, form]);
+
+  if (!me || !form) return null;
+  const locked = me.competition.profile_locked && me.profile_status !== "incomplete";
+  const consentGiven = me.profile?.pd_consent;
+  const set = (k: keyof Form) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value });
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setErrors({});
+    setError("");
+    setSaved("");
+    const wasIncomplete = me!.profile_status === "incomplete";
+    try {
+      await api<Me>("/api/me/profile", { method: "PUT", body: { ...form, grade: form!.grade || null } });
+      const fresh = await refresh();
+      if (wasIncomplete && fresh?.profile_status === "ready") navigate("/cabinet");
+      else setSaved("Профиль сохранён");
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setErrors(err.fields);
+        setError(Object.keys(err.fields).length ? "Исправьте ошибки в отмеченных полях" : err.message);
+      } else setError("Ошибка сети");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const grades = form.edu_type === "college" ? COLLEGE_COURSES : SCHOOL_GRADES;
+
+  return (
+    <div className="card" style={{ maxWidth: 760 }}>
+      <h1>Профиль участника</h1>
+      {locked && <Alert kind="warn">Соревнование началось — изменить данные может только организатор.</Alert>}
+      <Alert kind="err">{error}</Alert>
+      <Alert kind="ok">{saved}</Alert>
+      <form onSubmit={submit} noValidate>
+        <fieldset disabled={locked}>
+          <legend>Участник</legend>
+          <div className="row">
+            <Field label="Фамилия" required error={errors.last_name}>
+              <input type="text" value={form.last_name} onChange={set("last_name")} autoComplete="family-name" />
+            </Field>
+            <Field label="Имя" required error={errors.first_name}>
+              <input type="text" value={form.first_name} onChange={set("first_name")} autoComplete="given-name" />
+            </Field>
+            <Field label="Отчество" error={errors.middle_name} hint="Если есть">
+              <input type="text" value={form.middle_name} onChange={set("middle_name")} autoComplete="additional-name" />
+            </Field>
+          </div>
+          <Field label="Никнейм" required error={errors.nickname} hint="Виден в рейтинге вместо имени. Латиница, цифры, _ и -, 3–20 символов">
+            <input type="text" value={form.nickname} onChange={set("nickname")} />
+          </Field>
+        </fieldset>
+
+        <fieldset disabled={locked}>
+          <legend>Учёба</legend>
+          <Field label="Где вы учитесь" required error={errors.edu_type}>
+            <select value={form.edu_type} onChange={(e) => setForm({ ...form, edu_type: e.target.value, grade: "" })}>
+              <option value="">— выберите —</option>
+              <option value="school">Школа</option>
+              <option value="college">Колледж / техникум</option>
+            </select>
+          </Field>
+          <div className="row">
+            <Field label="Регион" required error={errors.region} hint="Например: Рязанская область">
+              <input type="text" value={form.region} onChange={set("region")} />
+            </Field>
+            <Field label="Населённый пункт" required error={errors.city} hint="Например: г. Рязань">
+              <input type="text" value={form.city} onChange={set("city")} />
+            </Field>
+          </div>
+          <Field label="Учебное заведение" required error={errors.institution} hint="Полное название, например: МБОУ «Школа № 5»">
+            <input type="text" value={form.institution} onChange={set("institution")} />
+          </Field>
+          <Field label={form.edu_type === "college" ? "Курс" : "Класс"} required error={errors.grade}>
+            <select value={form.grade} onChange={set("grade")} disabled={!form.edu_type}>
+              <option value="">— выберите —</option>
+              {grades.map((g) => (
+                <option key={g} value={g}>{form.edu_type === "college" ? `${g} курс` : `${g} класс`}</option>
+              ))}
+            </select>
+          </Field>
+        </fieldset>
+
+        <fieldset disabled={locked}>
+          <legend>Контакты</legend>
+          <Field label="Мобильный телефон" required error={errors.phone} hint="+7 9XX XXX-XX-XX. На этот номер позвонит организатор при восстановлении доступа">
+            <input type="tel" value={form.phone} onChange={set("phone")} autoComplete="tel" placeholder="+7 (9__) ___-__-__" />
+          </Field>
+        </fieldset>
+
+        {!consentGiven && (
+          <div className={"field" + (errors.accept_pd ? " invalid" : "")}>
+            <label className="check">
+              <input type="checkbox" checked={form.accept_pd} onChange={(e) => setForm({ ...form, accept_pd: e.target.checked })} />
+              <span>Я даю согласие на обработку моих персональных данных <span className="req">*</span></span>
+            </label>
+            {errors.accept_pd && <div className="error">{errors.accept_pd}</div>}
+          </div>
+        )}
+
+        {!locked && <button className="btn" disabled={busy}>Сохранить профиль</button>}
+      </form>
+    </div>
+  );
+}

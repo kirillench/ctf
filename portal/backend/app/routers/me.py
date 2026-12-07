@@ -1,0 +1,264 @@
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from pydantic import BaseModel
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app import competition, ctfd
+from app.config import settings
+from app.db import get_db
+from app.models import (
+    Account,
+    Consent,
+    CtfdStatus,
+    EduType,
+    Participant,
+    ProfileStatus,
+    utcnow,
+)
+from app.routers.auth import validation_error
+from app.security import (
+    api_error,
+    client_ip,
+    create_session,
+    current_account,
+    destroy_all_sessions,
+    hash_password,
+    verify_password,
+)
+from app.validation import (
+    FieldError,
+    check_grade,
+    check_password,
+    format_phone,
+    normalize_institution,
+    normalize_name_part,
+    normalize_nickname,
+    normalize_phone,
+    normalize_place,
+)
+
+router = APIRouter(prefix="/api", tags=["me"])
+
+PROFILE_FIELDS = [
+    ("last_name", "Фамилия"),
+    ("first_name", "Имя"),
+    ("nickname", "Никнейм"),
+    ("phone", "Телефон"),
+    ("edu_type", "Где учитесь"),
+    ("region", "Регион"),
+    ("city", "Населённый пункт"),
+    ("institution", "Учебное заведение"),
+    ("grade", "Класс или курс"),
+]
+
+
+def has_pd_consent(db: Session, account_id: int) -> bool:
+    return bool(
+        db.scalar(
+            select(Consent.id).where(
+                Consent.account_id == account_id,
+                Consent.document == "personal_data",
+                Consent.version == settings.pd_consent_version,
+            )
+        )
+    )
+
+
+def profile_view(db: Session, account: Account) -> dict:
+    p = account.participant
+    missing = [label for key, label in PROFILE_FIELDS if p is None or getattr(p, key) in (None, "")]
+    consent = has_pd_consent(db, account.id)
+    if not consent:
+        missing.append("Согласие на обработку персональных данных")
+    total = len(PROFILE_FIELDS) + 1
+    return {
+        "email": account.email,
+        "role": account.role,
+        "must_change_password": account.must_change_password,
+        "profile": None if p is None else {
+            "last_name": p.last_name,
+            "first_name": p.first_name,
+            "middle_name": p.middle_name,
+            "nickname": p.nickname,
+            "phone": p.phone,
+            "phone_display": format_phone(p.phone),
+            "edu_type": p.edu_type,
+            "region": p.region,
+            "city": p.city,
+            "institution": p.institution,
+            "grade": p.grade,
+            "pd_consent": consent,
+        },
+        "profile_status": p.profile_status if p else None,
+        "profile_missing": missing,
+        "profile_progress": round(100 * (total - len(missing)) / total),
+        "ctfd_ready": bool(p and p.ctfd and p.ctfd.status == CtfdStatus.created),
+        "competition": competition.info(),
+    }
+
+
+@router.get("/me")
+def me(account: Account = Depends(current_account), db: Session = Depends(get_db)):
+    return profile_view(db, account)
+
+
+class ProfileIn(BaseModel):
+    last_name: str = ""
+    first_name: str = ""
+    middle_name: str = ""
+    nickname: str = ""
+    phone: str = ""
+    edu_type: str = ""
+    region: str = ""
+    city: str = ""
+    institution: str = ""
+    grade: int | str | None = None
+    accept_pd: bool = False
+
+
+@router.put("/me/profile")
+def update_profile(
+    data: ProfileIn,
+    request: Request,
+    account: Account = Depends(current_account),
+    db: Session = Depends(get_db),
+):
+    p = account.participant
+    if p is None:
+        raise api_error(403, "not_participant", "Профиль есть только у участников")
+    if p.profile_status != ProfileStatus.incomplete and competition.profile_locked():
+        raise api_error(
+            403, "profile_locked",
+            "Соревнование началось — изменить профиль может только организатор",
+        )
+
+    errors: list[FieldError] = []
+    values: dict = {}
+
+    def run(field, fn):
+        try:
+            values[field] = fn()
+        except FieldError as e:
+            errors.append(e)
+
+    run("last_name", lambda: normalize_name_part(data.last_name, "last_name"))
+    run("first_name", lambda: normalize_name_part(data.first_name, "first_name"))
+    run("middle_name", lambda: normalize_name_part(data.middle_name, "middle_name", required=False))
+    run("nickname", lambda: normalize_nickname(data.nickname))
+    run("phone", lambda: normalize_phone(data.phone))
+    run("region", lambda: normalize_place(data.region, "region"))
+    run("city", lambda: normalize_place(data.city, "city"))
+    run("institution", lambda: normalize_institution(data.institution))
+
+    if data.edu_type not in (EduType.school, EduType.college):
+        errors.append(FieldError("edu_type", "required", "Выберите: школа или колледж"))
+    else:
+        values["edu_type"] = data.edu_type
+        run("grade", lambda: check_grade(data.edu_type, data.grade))
+
+    consent_given = has_pd_consent(db, account.id)
+    if not consent_given and not data.accept_pd:
+        errors.append(
+            FieldError("accept_pd", "required", "Нужно согласие на обработку персональных данных")
+        )
+
+    if "phone" in values and db.scalar(
+        select(Participant.id).where(Participant.phone == values["phone"], Participant.id != p.id)
+    ):
+        errors.append(FieldError("phone", "already_used", "Этот номер уже указан у другого участника"))
+    if "nickname" in values and db.scalar(
+        select(Participant.id).where(
+            func.lower(Participant.nickname) == values["nickname"].lower(), Participant.id != p.id
+        )
+    ):
+        errors.append(FieldError("nickname", "already_used", "Никнейм занят"))
+
+    if errors:
+        raise validation_error(errors)
+
+    old_nickname, old_edu = p.nickname, p.edu_type
+    for key, value in values.items():
+        setattr(p, key, value)
+
+    if not consent_given:
+        db.add(
+            Consent(
+                account_id=account.id,
+                document="personal_data",
+                version=settings.pd_consent_version,
+                ip=client_ip(request),
+                user_agent=(request.headers.get("user-agent") or "")[:300],
+            )
+        )
+
+    if p.profile_status == ProfileStatus.incomplete:
+        p.profile_status = (
+            ProfileStatus.review if settings.profile_moderation else ProfileStatus.ready
+        )
+        p.profile_completed_at = utcnow()
+    db.commit()
+
+    # Если игровой аккаунт уже есть — синхронизируем никнейм и зачётную группу
+    link = p.ctfd
+    if link and link.status == CtfdStatus.created and (
+        p.nickname != old_nickname or p.edu_type != old_edu
+    ):
+        try:
+            status, body = ctfd.call(
+                "PATCH", f"/bridge/users/{link.ctfd_user_id}",
+                json={"name": p.nickname, "bracket": p.edu_type},
+            )
+            if status == 409:
+                p.nickname = old_nickname
+                db.commit()
+                raise validation_error([FieldError("nickname", "already_used", "Никнейм занят")])
+        except ctfd.CtfdUnavailable:
+            pass
+
+    # Готовим игровой аккаунт заранее; при сбое повторим при открытии заданий
+    if p.profile_status == ProfileStatus.ready:
+        try:
+            ctfd.ensure_ctfd_user(db, p)
+        except HTTPException:
+            pass
+
+    db.refresh(account)
+    return profile_view(db, account)
+
+
+class PasswordChangeIn(BaseModel):
+    current_password: str = ""
+    new_password: str = ""
+    new_password_confirm: str = ""
+
+
+@router.post("/me/password")
+def change_password(
+    data: PasswordChangeIn,
+    request: Request,
+    response: Response,
+    account: Account = Depends(current_account),
+    db: Session = Depends(get_db),
+):
+    if not verify_password(account.password_hash, data.current_password):
+        raise validation_error([FieldError("current_password", "wrong", "Неверный текущий пароль")])
+    errors = []
+    try:
+        check_password(data.new_password, account.email, field="new_password")
+    except FieldError as e:
+        errors.append(e)
+    if data.new_password != data.new_password_confirm:
+        errors.append(FieldError("new_password_confirm", "mismatch", "Пароли не совпадают"))
+    if data.new_password == data.current_password:
+        errors.append(FieldError("new_password", "same", "Новый пароль совпадает с текущим"))
+    if errors:
+        raise validation_error(errors)
+
+    account.password_hash = hash_password(data.new_password)
+    account.must_change_password = False
+    account.temp_password_expires_at = None
+    # Выходим со всех устройств и открываем новую сессию на текущем
+    destroy_all_sessions(db, account.id)
+    db.commit()
+    create_session(db, account, request, response)
+    return {"success": True}

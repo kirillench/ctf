@@ -1,0 +1,103 @@
+export type FieldErrorItem = { field: string; code: string; message: string };
+
+export class ApiError extends Error {
+  status: number;
+  code: string;
+  fields: Record<string, string>;
+  constructor(status: number, code: string, message: string, errors: FieldErrorItem[] = []) {
+    super(message);
+    this.status = status;
+    this.code = code;
+    this.fields = Object.fromEntries(errors.map((e) => [e.field, e.message]));
+  }
+}
+
+export async function api<T = unknown>(path: string, options: { method?: string; body?: unknown } = {}): Promise<T> {
+  const method = options.method ?? "GET";
+  const resp = await fetch(path, {
+    method,
+    credentials: "same-origin",
+    headers: {
+      // Без этого заголовка backend отклоняет изменяющие запросы (защита от CSRF)
+      "X-Requested-With": "portal",
+      ...(options.body !== undefined ? { "Content-Type": "application/json" } : {}),
+    },
+    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+  });
+  let data: any = null;
+  try {
+    data = await resp.json();
+  } catch {
+    data = null;
+  }
+  if (!resp.ok) {
+    const d = data?.detail ?? {};
+    throw new ApiError(resp.status, d.code ?? "error", d.message ?? "Ошибка сервера", d.errors ?? []);
+  }
+  return data as T;
+}
+
+export type Competition = {
+  phase: "before" | "running" | "after";
+  start: string | null;
+  end: string | null;
+  profile_locked: boolean;
+  server_time: string;
+};
+
+export type Profile = {
+  last_name: string | null;
+  first_name: string | null;
+  middle_name: string | null;
+  nickname: string | null;
+  phone: string | null;
+  phone_display: string | null;
+  edu_type: "school" | "college" | null;
+  region: string | null;
+  city: string | null;
+  institution: string | null;
+  grade: number | null;
+  pd_consent: boolean;
+};
+
+export type Me = {
+  email: string;
+  role: "participant" | "organizer" | "admin";
+  must_change_password: boolean;
+  profile: Profile | null;
+  profile_status: "incomplete" | "review" | "ready" | null;
+  profile_missing: string[];
+  profile_progress: number;
+  ctfd_ready: boolean;
+  competition: Competition;
+};
+
+export type TaskSummary = {
+  id: number;
+  name: string;
+  category: string;
+  value: number;
+  solves: number | null;
+  solved: boolean;
+  locked: boolean;
+};
+
+export type Hint = { id: number; cost: number; title: string | null; content?: string; unlocked: boolean };
+
+export type TaskDetail = {
+  id: number;
+  name: string;
+  category: string;
+  value: number;
+  description_html: string;
+  connection_info: string | null;
+  attribution: string | null;
+  max_attempts: number;
+  attempts: number;
+  solves: number | null;
+  solved: boolean;
+  type: string;
+  files: { index: number; name: string }[];
+  hints: Hint[];
+  can_submit: boolean;
+};

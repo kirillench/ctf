@@ -1,0 +1,93 @@
+name: ctf
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      PORTAL_DB_PASSWORD: ${PORTAL_DB_PASSWORD:?}
+      CTFD_DB_PASSWORD: ${CTFD_DB_PASSWORD:?}
+    volumes:
+      - ./.data/postgres:/var/lib/postgresql/data
+      - ./postgres/init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [internal]
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    volumes:
+      - ./.data/redis:/data
+    networks: [internal]
+
+  ctfd:
+    build: ./ctfd
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_started }
+    environment:
+      DATABASE_URL: postgresql+psycopg2://ctfd:${CTFD_DB_PASSWORD}@postgres/ctfd
+      REDIS_URL: redis://redis:6379/0
+      SECRET_KEY: ${CTFD_SECRET_KEY:?}
+      UPLOAD_FOLDER: /var/uploads
+      WORKERS: 1
+      ACCESS_LOG: "-"
+      ERROR_LOG: "-"
+      BRIDGE_KEY: ${BRIDGE_KEY:?}
+      PORTAL_URL: ${PORTAL_URL}
+      CTF_NAME: ${CTF_NAME}
+      CTFD_ADMIN_NAME: ${CTFD_ADMIN_NAME}
+      CTFD_ADMIN_EMAIL: ${CTFD_ADMIN_EMAIL}
+      CTFD_ADMIN_PASSWORD: ${CTFD_ADMIN_PASSWORD}
+    volumes:
+      - ./.data/ctfd/uploads:/var/uploads
+    # Админка CTFd — только для организаторов. Наружу не публикуется:
+    # порт доступен лишь с этой машины (в бою — через VPN или IP-фильтр).
+    ports:
+      - "127.0.0.1:${CTFD_ADMIN_PORT:-8001}:8000"
+    # Порт публикуется только из не-internal сети, поэтому вторая сеть
+    networks: [internal, admin]
+
+  portal-api:
+    build: ./portal/backend
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_started }
+      ctfd: { condition: service_started }
+    environment:
+      DATABASE_URL: postgresql+psycopg://portal:${PORTAL_DB_PASSWORD}@postgres/portal
+      REDIS_URL: redis://redis:6379/1
+      CTFD_URL: http://ctfd:8000
+      BRIDGE_KEY: ${BRIDGE_KEY:?}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      COMPETITION_START: ${COMPETITION_START}
+      COMPETITION_END: ${COMPETITION_END}
+      PROFILE_MODERATION: ${PROFILE_MODERATION:-false}
+      BOOTSTRAP_ADMIN_EMAIL: ${PORTAL_ADMIN_EMAIL}
+      BOOTSTRAP_ADMIN_PASSWORD: ${PORTAL_ADMIN_PASSWORD}
+    networks: [internal]
+
+  web:
+    build: ./portal/frontend
+    restart: unless-stopped
+    depends_on: [portal-api]
+    volumes:
+      - ./nginx/portal.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "${PORTAL_PORT:-8080}:80"
+    networks: [internal, public]
+
+networks:
+  # Внутренняя сеть без выхода наружу: базы, Redis, CTFd, API портала
+  internal:
+    internal: true
+  public: {}
+  admin: {}
