@@ -1,0 +1,15 @@
+{
+  "id": "Digital_intelligence_and_data_analysis/Night_Terror",
+  "name": "Ночной ужас",
+  "category": "Цифровая разведка и анализ данных",
+  "author": "Murcellline",
+  "status": "incomplete",
+  "notes": "Нужно проверить доступность исходного игрового предмета и внешнего сервиса осмотра.",
+  "value": 100,
+  "description": "description.md",
+  "flags": [
+    "VKA{t1m3_t0_r3L4x}"
+  ],
+  "files": [],
+  "source": "https://github.com/olymp62/WriteUps/tree/921b36e077cf986b45ecd08339dfdd7cc398f371/categories/Digital_intelligence_and_data_analysis/Night_Terror"
+}

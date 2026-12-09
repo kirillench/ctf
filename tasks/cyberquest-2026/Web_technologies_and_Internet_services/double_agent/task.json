@@ -1,0 +1,15 @@
+{
+  "id": "Web_technologies_and_Internet_services/double_agent",
+  "name": "Двойной агент",
+  "category": "Веб-технологии и интернет-сервисы",
+  "author": "Dsprtthg",
+  "status": "incomplete",
+  "notes": "Отсутствуют исходный код и контейнер сервиса. В архиве сохранены только материалы и разбор.",
+  "value": 100,
+  "description": "description.md",
+  "flags": [
+    "MTk4MjczNjQ1"
+  ],
+  "files": [],
+  "source": "https://github.com/olymp62/WriteUps/tree/921b36e077cf986b45ecd08339dfdd7cc398f371/categories/Web_technologies_and_Internet_services/double_agent"
+}

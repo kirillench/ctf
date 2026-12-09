@@ -1,0 +1,17 @@
+{
+  "id": "Algorithmic_programming/VibeCoder",
+  "name": "Vibecoder",
+  "category": "Алгоритмические задачи",
+  "author": "Shakal",
+  "status": "ready",
+  "notes": "Проверены 10000 строк входных данных и ответ 3676_181_74.",
+  "value": 100,
+  "description": "description.md",
+  "flags": [
+    "vka{3676_181_74}"
+  ],
+  "files": [
+    "give/task_example.txt"
+  ],
+  "source": "https://github.com/olymp62/WriteUps/tree/921b36e077cf986b45ecd08339dfdd7cc398f371/categories/Algorithmic_programming/VibeCoder"
+}

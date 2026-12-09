@@ -1,0 +1,15 @@
+{
+  "id": "Steganography_and_multimedia_technologies/cyber_cat",
+  "name": "Кибер-кот",
+  "category": "Стеганография и мультимедийные технологии",
+  "author": "Murcellline",
+  "status": "incomplete",
+  "notes": "Не хватает исходного изображения со скрытыми данными.",
+  "value": 100,
+  "description": "description.md",
+  "flags": [
+    "VKA{I_1ov3_c4t5_@nd_st3g4n0gr4phy}"
+  ],
+  "files": [],
+  "source": "https://github.com/olymp62/WriteUps/tree/921b36e077cf986b45ecd08339dfdd7cc398f371/categories/Steganography_and_multimedia_technologies/cyber_cat"
+}

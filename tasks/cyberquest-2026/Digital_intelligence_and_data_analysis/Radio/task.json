@@ -1,0 +1,15 @@
+{
+  "id": "Digital_intelligence_and_data_analysis/Radio",
+  "name": "Радио",
+  "category": "Цифровая разведка и анализ данных",
+  "author": "A2HCED",
+  "status": "ready",
+  "notes": "Задание на поиск открытых исторических сведений. Ответ сохранён из авторского разбора.",
+  "value": 100,
+  "description": "description.md",
+  "flags": [
+    "NaSbO3"
+  ],
+  "files": [],
+  "source": "https://github.com/olymp62/WriteUps/tree/921b36e077cf986b45ecd08339dfdd7cc398f371/categories/Digital_intelligence_and_data_analysis/Radio"
+}

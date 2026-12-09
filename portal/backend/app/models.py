@@ -7,6 +7,8 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Integer,
+    Index,
+    func,
     String,
     Text,
 )
@@ -76,6 +78,7 @@ class Participant(Base):
     first_name: Mapped[str | None] = mapped_column(String(50))
     middle_name: Mapped[str | None] = mapped_column(String(50))
     nickname: Mapped[str | None] = mapped_column(String(20), unique=True)
+    __table_args__ = (Index("ix_participants_nickname_lower", func.lower(nickname), unique=True),)
     phone: Mapped[str | None] = mapped_column(String(12), unique=True)
     edu_type: Mapped[str | None] = mapped_column(String(20))
     region: Mapped[str | None] = mapped_column(String(100))

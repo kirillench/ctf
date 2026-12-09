@@ -1,0 +1,17 @@
+{
+  "id": "Digital_intelligence_and_data_analysis/Superagent",
+  "name": "Суперагент",
+  "category": "Цифровая разведка и анализ данных",
+  "author": "A2HCED",
+  "status": "ready",
+  "notes": "Исходная фотография и авторский ответ с координатами присутствуют.",
+  "value": 100,
+  "description": "description.md",
+  "flags": [
+    "45.0446, 39.0378"
+  ],
+  "files": [
+    "give/Landscape.jpg"
+  ],
+  "source": "https://github.com/olymp62/WriteUps/tree/921b36e077cf986b45ecd08339dfdd7cc398f371/categories/Digital_intelligence_and_data_analysis/Superagent"
+}

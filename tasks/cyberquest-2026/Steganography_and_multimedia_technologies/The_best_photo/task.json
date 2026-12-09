@@ -1,0 +1,15 @@
+{
+  "id": "Steganography_and_multimedia_technologies/The_best_photo",
+  "name": "The best photo",
+  "category": "Стеганография и мультимедийные технологии",
+  "author": "Murcellline",
+  "status": "incomplete",
+  "notes": "Не хватает исходного повреждённого файла изображения.",
+  "value": 100,
+  "description": "description.md",
+  "flags": [
+    "VKA{5c@n_m3_br0!!!}"
+  ],
+  "files": [],
+  "source": "https://github.com/olymp62/WriteUps/tree/921b36e077cf986b45ecd08339dfdd7cc398f371/categories/Steganography_and_multimedia_technologies/The_best_photo"
+}

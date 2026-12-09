@@ -1,0 +1,17 @@
+{
+  "id": "Applied_programming_and_systems_engineering/Hello_world!",
+  "name": "Hello, world!",
+  "category": "Прикладное программирование и системная инженерия",
+  "author": "Shakal",
+  "status": "ready",
+  "notes": "Сохранён исходный Windows EXE. Выполнение бинарного файла при переносе не проводилось.",
+  "value": 100,
+  "description": "description.md",
+  "flags": [
+    "vka{0f4ac70caed37134644fd9faea8f9855}"
+  ],
+  "files": [
+    "give/Hello_world.exe"
+  ],
+  "source": "https://github.com/olymp62/WriteUps/tree/921b36e077cf986b45ecd08339dfdd7cc398f371/categories/Applied_programming_and_systems_engineering/Hello_world!"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "Steganography_and_multimedia_technologies/Hidden_tracks",
+  "name": "Скрытые следы",
+  "category": "Стеганография и мультимедийные технологии",
+  "author": "Murcellline",
+  "status": "incomplete",
+  "notes": "Не хватает исходного изображения с вложенным архивом.",
+  "value": 100,
+  "description": "description.md",
+  "flags": [
+    "VKA{z1p-arch1v3s_4r3nt_7h4t_h4rd_t0_cr4ck}"
+  ],
+  "files": [],
+  "source": "https://github.com/olymp62/WriteUps/tree/921b36e077cf986b45ecd08339dfdd7cc398f371/categories/Steganography_and_multimedia_technologies/Hidden_tracks"
+}

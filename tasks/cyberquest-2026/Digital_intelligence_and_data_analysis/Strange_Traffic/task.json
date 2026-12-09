@@ -1,0 +1,15 @@
+{
+  "id": "Digital_intelligence_and_data_analysis/Strange_Traffic",
+  "name": "Strange Traffic",
+  "category": "Цифровая разведка и анализ данных",
+  "author": "Murcellline",
+  "status": "incomplete",
+  "notes": "Не хватает исходного захвата сетевого трафика.",
+  "value": 100,
+  "description": "description.md",
+  "flags": [
+    "VKA{I_f1gur3d_0u7_th3_n3tw0rk_tr@ff1c}"
+  ],
+  "files": [],
+  "source": "https://github.com/olymp62/WriteUps/tree/921b36e077cf986b45ecd08339dfdd7cc398f371/categories/Digital_intelligence_and_data_analysis/Strange_Traffic"
+}

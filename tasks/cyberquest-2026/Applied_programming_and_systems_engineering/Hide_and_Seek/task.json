@@ -1,0 +1,13 @@
+{
+  "id": "Applied_programming_and_systems_engineering/Hide_and_Seek",
+  "name": "Hide_and_Seek",
+  "category": "Прикладное программирование и системная инженерия",
+  "author": null,
+  "status": "incomplete",
+  "notes": "В give и solution находится повторяющаяся цифровая заглушка. Нет условия, файлов и ответа.",
+  "value": 100,
+  "description": "description.md",
+  "flags": [],
+  "files": [],
+  "source": "https://github.com/olymp62/WriteUps/tree/921b36e077cf986b45ecd08339dfdd7cc398f371/categories/Applied_programming_and_systems_engineering/Hide_and_Seek"
+}

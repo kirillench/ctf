@@ -12,14 +12,22 @@ type Form = {
   edu_type: string; region: string; city: string; institution: string; grade: string; accept_pd: boolean;
 };
 
-export default function ProfilePage() {
-  const { me, refresh } = useSession();
+export default function ProfilePage({ accountId, onSaved }: { accountId?: number; onSaved?: () => void } = {}) {
+  const { me: sessionMe, refresh: refreshSession } = useSession();
+  const [participant, setParticipant] = useState<Me | null>(null);
+  const me = accountId ? participant : sessionMe;
   const navigate = useNavigate();
   const [form, setForm] = useState<Form | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [saved, setSaved] = useState("");
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!accountId) return;
+    api<Me>(`/api/admin/accounts/${accountId}/profile`).then(setParticipant)
+      .catch((err) => setError(err instanceof ApiError ? err.message : "Ошибка сети"));
+  }, [accountId]);
 
   useEffect(() => {
     if (!me || form) return;
@@ -32,8 +40,8 @@ export default function ProfilePage() {
     });
   }, [me, form]);
 
-  if (!me || !form) return null;
-  const locked = me.competition.profile_locked && me.profile_status !== "incomplete";
+  if (!me || !form) return error ? <Alert kind="err">{error}</Alert> : null;
+  const locked = !accountId && me.competition.profile_locked && me.profile_status !== "incomplete";
   const consentGiven = me.profile?.pd_consent;
   const set = (k: keyof Form) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value });
 
@@ -45,9 +53,15 @@ export default function ProfilePage() {
     setSaved("");
     const wasIncomplete = me!.profile_status === "incomplete";
     try {
-      await api<Me>("/api/me/profile", { method: "PUT", body: { ...form, grade: form!.grade || null } });
-      const fresh = await refresh();
-      if (wasIncomplete && fresh?.profile_status === "ready") navigate("/cabinet");
+      const path = accountId ? `/api/admin/accounts/${accountId}/profile` : "/api/me/profile";
+      const updated = await api<Me>(path, { method: "PUT", body: { ...form, grade: form!.grade || null } });
+      const fresh = accountId ? updated : await refreshSession();
+      if (accountId) {
+        setParticipant(updated);
+        setSaved("Профиль сохранён");
+        onSaved?.();
+      }
+      else if (wasIncomplete && fresh?.profile_status === "ready") navigate("/cabinet");
       else setSaved("Профиль сохранён");
     } catch (err) {
       if (err instanceof ApiError) {
@@ -123,7 +137,7 @@ export default function ProfilePage() {
           </Field>
         </fieldset>
 
-        {!consentGiven && (
+        {!consentGiven && !accountId && (
           <div className={"field" + (errors.accept_pd ? " invalid" : "")}>
             <label className="check">
               <input type="checkbox" checked={form.accept_pd} onChange={(e) => setForm({ ...form, accept_pd: e.target.checked })} />
