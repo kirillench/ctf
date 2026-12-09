@@ -1,0 +1,18 @@
+{
+  "id": "Applied_programming_and_systems_engineering/ILlustration",
+  "name": "ILlustration",
+  "category": "Прикладное программирование и системная инженерия",
+  "author": "Shakal",
+  "status": "incomplete",
+  "notes": "Есть шифровальщик и encoded.txt, но отсутствует исходная подсказка о порядке и параметрах преобразований.",
+  "value": 100,
+  "description": "description.md",
+  "flags": [
+    "vka{4l60r1thm5_4r3_fun_but_order_matters!}"
+  ],
+  "files": [
+    "give/ILlustration.py",
+    "give/encoded.txt"
+  ],
+  "source": "https://github.com/olymp62/WriteUps/tree/921b36e077cf986b45ecd08339dfdd7cc398f371/categories/Applied_programming_and_systems_engineering/ILlustration"
+}

@@ -19,6 +19,8 @@ from flask import Blueprint, Response, jsonify, redirect, request, session
 from werkzeug.exceptions import HTTPException
 
 from CTFd.models import Admins, Brackets, Challenges, Users, db
+from CTFd.cache import clear_standings, clear_user_session
+from sqlalchemy.exc import IntegrityError
 from CTFd.plugins import bypass_csrf_protection
 from CTFd.utils import get_config, markdown, set_config
 from CTFd.utils.security.auth import login_user
@@ -194,7 +196,16 @@ def load(app):
             bracket_id=bracket_id,
         )
         db.session.add(user)
-        db.session.commit()
+        try:
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+            existing = Users.query.filter_by(email=email).first()
+            if existing is not None:
+                return jsonify({"success": True, "data": {"id": existing.id, "existed": True}})
+            if Users.query.filter_by(name=name).first() is not None:
+                return _error(409, "name_taken")
+            raise
         return jsonify({"success": True, "data": {"id": user.id, "existed": False}})
 
     @bp.route("/users/<int:user_id>", methods=["PATCH"])
@@ -218,6 +229,8 @@ def load(app):
                 return _error(400, "unknown_bracket")
             user.bracket_id = bracket_id
         db.session.commit()
+        clear_user_session(user_id=user.id)
+        clear_standings()
         return jsonify({"success": True})
 
     # ---------- задания от имени участника ----------

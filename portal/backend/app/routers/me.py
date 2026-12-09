@@ -24,6 +24,7 @@ from app.security import (
     destroy_all_sessions,
     hash_password,
     verify_password,
+    audit,
 )
 from app.validation import (
     FieldError,
@@ -123,10 +124,17 @@ def update_profile(
     account: Account = Depends(current_account),
     db: Session = Depends(get_db),
 ):
+    return save_profile(data, request, account, db)
+
+
+def save_profile(data: ProfileIn, request: Request, account: Account, db: Session,
+                 editor: Account | None = None):
+    staff_edit = editor is not None
+    account = db.scalar(select(Account).where(Account.id == account.id).with_for_update())
     p = account.participant
     if p is None:
         raise api_error(403, "not_participant", "Профиль есть только у участников")
-    if p.profile_status != ProfileStatus.incomplete and competition.profile_locked():
+    if not staff_edit and p.profile_status != ProfileStatus.incomplete and competition.profile_locked():
         raise api_error(
             403, "profile_locked",
             "Соревнование началось — изменить профиль может только организатор",
@@ -157,6 +165,8 @@ def update_profile(
         run("grade", lambda: check_grade(data.edu_type, data.grade))
 
     consent_given = has_pd_consent(db, account.id)
+    if staff_edit and not consent_given:
+        raise api_error(409, "consent_required", "Участник должен сначала принять согласие в своём кабинете")
     if not consent_given and not data.accept_pd:
         errors.append(
             FieldError("accept_pd", "required", "Нужно согласие на обработку персональных данных")
@@ -176,7 +186,7 @@ def update_profile(
     if errors:
         raise validation_error(errors)
 
-    old_nickname, old_edu = p.nickname, p.edu_type
+    changed = any(getattr(p, key) != value for key, value in values.items())
     for key, value in values.items():
         setattr(p, key, value)
 
@@ -191,29 +201,18 @@ def update_profile(
             )
         )
 
-    if p.profile_status == ProfileStatus.incomplete:
+    if p.profile_status == ProfileStatus.incomplete or (changed and settings.profile_moderation and not staff_edit):
         p.profile_status = (
             ProfileStatus.review if settings.profile_moderation else ProfileStatus.ready
         )
         p.profile_completed_at = utcnow()
-    db.commit()
-
-    # Если игровой аккаунт уже есть — синхронизируем никнейм и зачётную группу
     link = p.ctfd
-    if link and link.status == CtfdStatus.created and (
-        p.nickname != old_nickname or p.edu_type != old_edu
-    ):
-        try:
-            status, body = ctfd.call(
-                "PATCH", f"/bridge/users/{link.ctfd_user_id}",
-                json={"name": p.nickname, "bracket": p.edu_type},
-            )
-            if status == 409:
-                p.nickname = old_nickname
-                db.commit()
-                raise validation_error([FieldError("nickname", "already_used", "Никнейм занят")])
-        except ctfd.CtfdUnavailable:
-            pass
+    if changed and link:
+        link.status = CtfdStatus.pending
+    if staff_edit:
+        # Организатор не может принять согласие от лица участника.
+        audit(db, editor, "profile.update", account.id, request)
+    db.commit()
 
     # Готовим игровой аккаунт заранее; при сбое повторим при открытии заданий
     if p.profile_status == ProfileStatus.ready:

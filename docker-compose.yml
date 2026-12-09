@@ -48,6 +48,8 @@ services:
       CTFD_ADMIN_PASSWORD: ${CTFD_ADMIN_PASSWORD}
     volumes:
       - ./.data/ctfd/uploads:/var/uploads
+      - ./tasks/cyberquest-2026:/opt/legacy-tasks:ro
+      - ./scripts/import_legacy_tasks.py:/opt/import_legacy_tasks.py:ro
     # Админка CTFd — только для организаторов. Наружу не публикуется:
     # порт доступен лишь с этой машины (в бою — через VPN или IP-фильтр).
     ports:
@@ -71,6 +73,8 @@ services:
       COMPETITION_START: ${COMPETITION_START}
       COMPETITION_END: ${COMPETITION_END}
       PROFILE_MODERATION: ${PROFILE_MODERATION:-false}
+      REGISTER_IP_LIMIT: ${REGISTER_IP_LIMIT:-300}
+      LOGIN_IP_LIMIT: ${LOGIN_IP_LIMIT:-600}
       BOOTSTRAP_ADMIN_EMAIL: ${PORTAL_ADMIN_EMAIL}
       BOOTSTRAP_ADMIN_PASSWORD: ${PORTAL_ADMIN_PASSWORD}
     networks: [internal]

@@ -1,0 +1,15 @@
+{
+  "id": "Web_technologies_and_Internet_services/decoder",
+  "name": "Декодер",
+  "category": "Веб-технологии и интернет-сервисы",
+  "author": "em3rc0mhk",
+  "status": "incomplete",
+  "notes": "Отсутствуют исходный код и контейнер сервиса. В архиве сохранены только материалы и разбор.",
+  "value": 100,
+  "description": "description.md",
+  "flags": [
+    "M2FzeV9zMGx2M2RfU1NUMV9KaW5qNDI="
+  ],
+  "files": [],
+  "source": "https://github.com/olymp62/WriteUps/tree/921b36e077cf986b45ecd08339dfdd7cc398f371/categories/Web_technologies_and_Internet_services/decoder"
+}

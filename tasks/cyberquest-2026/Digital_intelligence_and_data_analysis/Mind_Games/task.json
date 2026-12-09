@@ -1,0 +1,15 @@
+{
+  "id": "Digital_intelligence_and_data_analysis/Mind_Games",
+  "name": "Игры индукции",
+  "category": "Цифровая разведка и анализ данных",
+  "author": "A2HCED",
+  "status": "incomplete",
+  "notes": "Нужно проверить и восстановить внешнюю цепочку профилей, отзывов и приглашений.",
+  "value": 100,
+  "description": "description.md",
+  "flags": [
+    "vka{p4r4d0x_1s_ques7b0x}"
+  ],
+  "files": [],
+  "source": "https://github.com/olymp62/WriteUps/tree/921b36e077cf986b45ecd08339dfdd7cc398f371/categories/Digital_intelligence_and_data_analysis/Mind_Games"
+}

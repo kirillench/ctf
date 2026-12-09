@@ -1,0 +1,4 @@
+*.sh text eol=lf
+# Preserve the original archive bytes used by SOURCE.json checksums.
+tasks/cyberquest-2026/**/give/** -text
+tasks/cyberquest-2026/**/solution/** -text

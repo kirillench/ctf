@@ -1,0 +1,15 @@
+{
+  "id": "Digital_intelligence_and_data_analysis/Secret_Box",
+  "name": "Шкатулка с секретом",
+  "category": "Цифровая разведка и анализ данных",
+  "author": "A2HCED",
+  "status": "incomplete",
+  "notes": "Нужно проверить внешние видео, комментарии и материалы, ведущие к флагу.",
+  "value": 100,
+  "description": "description.md",
+  "flags": [
+    "vka{f1n1s_c0r0nat_0pu5}"
+  ],
+  "files": [],
+  "source": "https://github.com/olymp62/WriteUps/tree/921b36e077cf986b45ecd08339dfdd7cc398f371/categories/Digital_intelligence_and_data_analysis/Secret_Box"
+}

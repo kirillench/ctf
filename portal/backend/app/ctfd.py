@@ -2,10 +2,11 @@
 import logging
 
 import httpx
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models import CtfdLink, CtfdStatus, Participant
+from app.models import AccountStatus, CtfdLink, CtfdStatus, Participant
 from app.security import api_error
 
 log = logging.getLogger(__name__)
@@ -47,26 +48,35 @@ def stream_file(path: str, token: str):
 
 def ensure_ctfd_user(db: Session, participant: Participant) -> int:
     """Возвращает id участника в CTFd, создавая аккаунт при необходимости."""
+    # Все запросы одного участника сериализуются до создания связи и вызова CTFd.
+    db.execute(select(Participant.id).where(Participant.id == participant.id).with_for_update())
+    db.refresh(participant)
+    db.refresh(participant.account)
     link = participant.ctfd
     if link is None:
         link = CtfdLink(participant_id=participant.id)
         participant.ctfd = link  # через связь, чтобы participant.ctfd сразу видел запись
         db.flush()
     if link.status == CtfdStatus.created and link.ctfd_user_id:
+        db.commit()
         return link.ctfd_user_id
 
     link.attempts += 1
     try:
-        status, body = call(
-            "POST",
-            "/bridge/users",
-            json={
-                "name": participant.nickname,
-                # Настоящий email в CTFd не передаём
-                "email": f"p{participant.id}@participants.local",
-                "bracket": participant.edu_type,
-            },
-        )
+        payload = {
+            "name": participant.nickname,
+            "email": f"p{participant.id}@participants.local",
+            "bracket": participant.edu_type,
+            "banned": participant.account.status == AccountStatus.blocked,
+        }
+        if link.ctfd_user_id:
+            status, body = call("PATCH", f"/bridge/users/{link.ctfd_user_id}", json=payload)
+        else:
+            status, body = call("POST", "/bridge/users", json=payload)
+            if status == 200 and body.get("success"):
+                link.ctfd_user_id = body["data"]["id"]
+                # После таймаута POST мог уже создать аккаунт со старым профилем.
+                status, body = call("PATCH", f"/bridge/users/{link.ctfd_user_id}", json=payload)
     except CtfdUnavailable as e:
         link.status = CtfdStatus.failed
         link.last_error = str(e)[:1000]
@@ -74,7 +84,6 @@ def ensure_ctfd_user(db: Session, participant: Participant) -> int:
         raise api_error(503, "ctfd_unavailable", "Игровой сервер недоступен, попробуйте позже")
 
     if status == 200 and body.get("success"):
-        link.ctfd_user_id = body["data"]["id"]
         link.status = CtfdStatus.created
         link.last_error = None
         db.commit()

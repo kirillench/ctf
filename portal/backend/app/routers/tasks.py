@@ -183,6 +183,8 @@ def attempt(task_id: int, data: AttemptIn, request: Request,
 def unlock_hint(task_id: int, hint_id: int, request: Request,
                 account: Account = Depends(current_account), db: Session = Depends(get_db)):
     p = _participant_ready(account)
+    if competition.phase() != "running":
+        raise api_error(403, "finished", "Соревнование завершено, покупка подсказок закрыта")
     uid = _ctfd_id(db, p)
     task = _get_task(request, uid, task_id)
     if hint_id not in {h["id"] for h in task.get("hints", [])}:

@@ -127,13 +127,19 @@ def require_organizer(account: Account = Depends(current_account)) -> Account:
 
 # ---------- лимиты запросов ----------
 
-def rate_limit(key: str, limit: int, window_seconds: int) -> None:
+def rate_limit(key: str, limit: int, window_seconds: int, *, increment: bool = True) -> None:
     """Фиксированное окно в Redis. Бросает 429, если лимит исчерпан."""
     bucket = f"rl:{key}:{int(datetime.now(timezone.utc).timestamp()) // window_seconds}"
-    count = _redis.incr(bucket)
-    if count == 1:
-        _redis.expire(bucket, window_seconds)
-    if count > limit:
+    if increment:
+        count = _redis.eval(
+            "local n = redis.call('INCR', KEYS[1]); "
+            "if n == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end; return n",
+            1, bucket, window_seconds,
+        )
+        exhausted = count > limit
+    else:
+        exhausted = int(_redis.get(bucket) or 0) >= limit
+    if exhausted:
         raise api_error(429, "rate_limited", "Слишком много попыток, подождите немного")
 
 

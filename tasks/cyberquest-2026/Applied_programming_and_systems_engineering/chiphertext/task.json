@@ -1,0 +1,17 @@
+{
+  "id": "Applied_programming_and_systems_engineering/chiphertext",
+  "name": "ciphertext",
+  "category": "Прикладное программирование и системная инженерия",
+  "author": "Shakal",
+  "status": "incomplete",
+  "notes": "Не хватает исходного зашифрованного сообщения, которое нужно расшифровать с помощью EXE.",
+  "value": 100,
+  "description": "description.md",
+  "flags": [
+    "vka{Wh3n_1n_D0ubt_Brut3_F0rc3_1t_0ut_With_Fr3qu3ncy_4nalys1s}"
+  ],
+  "files": [
+    "give/Ciphertext.exe"
+  ],
+  "source": "https://github.com/olymp62/WriteUps/tree/921b36e077cf986b45ecd08339dfdd7cc398f371/categories/Applied_programming_and_systems_engineering/chiphertext"
+}

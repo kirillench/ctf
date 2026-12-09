@@ -1,7 +1,7 @@
 """Минимальная админка организатора: участники, блокировка, заявки на сброс пароля."""
 from datetime import timedelta
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, HTTPException
 from pydantic import BaseModel
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
@@ -27,8 +27,43 @@ from app.security import (
     require_organizer,
 )
 from app.validation import format_phone
+from app.routers.me import ProfileIn, profile_view, save_profile
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
+
+
+@router.get("/accounts/{account_id}/profile")
+def get_profile(account_id: int, request: Request,
+                org: Account = Depends(require_organizer), db: Session = Depends(get_db)):
+    a = db.get(Account, account_id)
+    if a is None or a.role != Role.participant:
+        raise api_error(404, "not_found", "Участник не найден")
+    audit(db, org, "profile.read", a.id, request)
+    db.commit()
+    return profile_view(db, a)
+
+
+@router.put("/accounts/{account_id}/profile")
+def edit_profile(account_id: int, data: ProfileIn, request: Request,
+                 org: Account = Depends(require_organizer), db: Session = Depends(get_db)):
+    a = db.get(Account, account_id)
+    if a is None or a.role != Role.participant:
+        raise api_error(404, "not_found", "Участник не найден")
+    return save_profile(data, request, a, db, editor=org)
+
+
+@router.post("/accounts/{account_id}/sync")
+def sync_account(account_id: int, request: Request,
+                 org: Account = Depends(require_organizer), db: Session = Depends(get_db)):
+    a = db.get(Account, account_id)
+    if a is None or a.participant is None:
+        raise api_error(404, "not_found", "Участник не найден")
+    if a.participant.profile_status != ProfileStatus.ready:
+        raise api_error(409, "profile_not_ready", "Сначала заполните и допустите профиль")
+    audit(db, org, "account.sync", a.id, request)
+    db.commit()
+    ctfd.ensure_ctfd_user(db, a.participant)
+    return {"success": True}
 
 
 def _participant_row(a: Account) -> dict:
@@ -79,18 +114,23 @@ class BlockIn(BaseModel):
 @router.post("/accounts/{account_id}/block")
 def block(account_id: int, data: BlockIn, request: Request,
           org: Account = Depends(require_organizer), db: Session = Depends(get_db)):
-    a = db.get(Account, account_id)
+    a = db.scalar(select(Account).where(Account.id == account_id).with_for_update())
     if a is None or a.role != Role.participant:
         raise api_error(404, "not_found", "Участник не найден")
     a.status = AccountStatus.blocked if data.blocked else AccountStatus.active
     a.blocked_reason = data.reason.strip()[:500] or None if data.blocked else None
     if data.blocked:
         destroy_all_sessions(db, a.id)
+    p = a.participant
+    if p and p.ctfd:
+        p.ctfd.status = CtfdStatus.pending
     audit(db, org, "account.block" if data.blocked else "account.unblock", a.id, request, data.reason)
     db.commit()
-    p = a.participant
-    if p and p.ctfd and p.ctfd.status == CtfdStatus.created:
-        ctfd.set_banned(p.ctfd.ctfd_user_id, data.blocked)
+    if p and p.ctfd:
+        try:
+            ctfd.ensure_ctfd_user(db, p)
+        except HTTPException:
+            pass
     return {"success": True}
 
 

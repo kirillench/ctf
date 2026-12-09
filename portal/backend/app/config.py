@@ -13,6 +13,8 @@ class Settings(BaseSettings):
     cookie_name: str = "portal_session"
     cookie_secure: bool = False
     session_days: int = 14
+    register_ip_limit: int = 300
+    login_ip_limit: int = 600
 
     competition_start: datetime | None = None
     competition_end: datetime | None = None

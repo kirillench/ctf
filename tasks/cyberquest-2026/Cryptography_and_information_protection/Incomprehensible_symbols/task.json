@@ -1,0 +1,15 @@
+{
+  "id": "Cryptography_and_information_protection/Incomprehensible_symbols",
+  "name": "Непонятные символы",
+  "category": "Защита информации и криптоанализ",
+  "author": "Murcellline",
+  "status": "incomplete",
+  "notes": "Не хватает исходного изображения с шифром.",
+  "value": 100,
+  "description": "description.md",
+  "flags": [
+    "VKA{is_it_difficult?}"
+  ],
+  "files": [],
+  "source": "https://github.com/olymp62/WriteUps/tree/921b36e077cf986b45ecd08339dfdd7cc398f371/categories/Cryptography_and_information_protection/Incomprehensible_symbols"
+}

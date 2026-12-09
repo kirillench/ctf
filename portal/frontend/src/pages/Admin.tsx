@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError } from "../api";
 import { Alert, formatDate } from "../components/ui";
+import ProfilePage from "./Profile";
 
 type Row = {
   account_id: number;
@@ -30,6 +31,7 @@ export default function Admin() {
   const [q, setQ] = useState("");
   const [error, setError] = useState("");
   const [temp, setTemp] = useState<{ who: string; password: string } | null>(null);
+  const [editing, setEditing] = useState<number | null>(null);
 
   const loadParticipants = useCallback(() => {
     api<{ rows: Row[] }>(`/api/admin/participants?q=${encodeURIComponent(q)}`)
@@ -79,6 +81,15 @@ export default function Admin() {
     loadParticipants();
   }
 
+  async function syncAccount(row: Row) {
+    try {
+      await api(`/api/admin/accounts/${row.account_id}/sync`, { method: "POST" });
+      loadParticipants();
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Ошибка сети");
+    }
+  }
+
   async function reject(id: number) {
     await api(`/api/admin/password-requests/${id}/reject`, { method: "POST" });
     loadRequests();
@@ -92,6 +103,12 @@ export default function Admin() {
         <button className={tab === "requests" ? "on" : ""} onClick={() => setTab("requests")}>Заявки на сброс пароля</button>
       </div>
       <Alert kind="err">{error}</Alert>
+      {editing !== null && (
+        <section>
+          <button className="btn secondary" onClick={() => setEditing(null)}>Закрыть редактирование</button>
+          <ProfilePage key={editing} accountId={editing} onSaved={loadParticipants} />
+        </section>
+      )}
       {temp && (
         <div className="card" style={{ marginBottom: "1rem" }}>
           <p>Временный пароль для <b>{temp.who}</b> (действует 24 часа, показывается один раз):</p>
@@ -127,6 +144,8 @@ export default function Admin() {
                       <br /><span className="muted">{formatDate(r.created_at)}</span>
                     </td>
                     <td style={{ whiteSpace: "nowrap" }}>
+                      <button className="linkbtn" onClick={() => setEditing(r.account_id)}>Изменить профиль</button><br />
+                      {r.profile_status === "ready" && r.ctfd_status !== "created" && <><button className="linkbtn" onClick={() => syncAccount(r)}>Повторить подключение к игре</button><br /></>}
                       {r.profile_status === "review" && <><button className="btn small" onClick={() => approve(r)}>Допустить</button><br /></>}
                       <button className="linkbtn" onClick={() => resetPassword(r)}>Сбросить пароль</button><br />
                       <button className="linkbtn" onClick={() => toggleBlock(r)}>{r.status === "blocked" ? "Разблокировать" : "Заблокировать"}</button>

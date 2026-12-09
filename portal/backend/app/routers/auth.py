@@ -38,7 +38,7 @@ class RegisterIn(BaseModel):
 
 @router.post("/register", status_code=201)
 def register(data: RegisterIn, request: Request, response: Response, db: Session = Depends(get_db)):
-    rate_limit(f"register:{client_ip(request)}", limit=10, window_seconds=3600)
+    rate_limit(f"register:{client_ip(request)}", limit=settings.register_ip_limit, window_seconds=3600)
 
     errors: list[FieldError] = []
     email = None
@@ -86,8 +86,7 @@ class LoginIn(BaseModel):
 def login(data: LoginIn, request: Request, response: Response, db: Session = Depends(get_db)):
     ip = client_ip(request)
     login_value = data.login.strip().lower()
-    rate_limit(f"login:{ip}", limit=30, window_seconds=900)
-    rate_limit(f"login:{login_value}:{ip}", limit=5, window_seconds=900)
+    rate_limit(f"login:{ip}", limit=settings.login_ip_limit, window_seconds=900)
 
     account = None
     if "@" in login_value:
@@ -101,7 +100,10 @@ def login(data: LoginIn, request: Request, response: Response, db: Session = Dep
         except FieldError:
             account = None
 
+    failure_key = f"login_failed:{account.id if account else login_value}"
+    rate_limit(failure_key, limit=5, window_seconds=900, increment=False)
     if not verify_password(account.password_hash if account else None, data.password):
+        rate_limit(failure_key, limit=5, window_seconds=900)
         raise api_error(401, "bad_credentials", "Неверный логин или пароль")
 
     if account.status == AccountStatus.blocked:

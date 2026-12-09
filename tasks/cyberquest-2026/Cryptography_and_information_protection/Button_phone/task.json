@@ -1,0 +1,15 @@
+{
+  "id": "Cryptography_and_information_protection/Button_phone",
+  "name": "Кнопочный телефон",
+  "category": "Защита информации и криптоанализ",
+  "author": "Murcellline",
+  "status": "incomplete",
+  "notes": "Не хватает исходной последовательности или изображения с шифром.",
+  "value": 100,
+  "description": "description.md",
+  "flags": [
+    "VKA{the_push-button_phone_is_back_in_business}"
+  ],
+  "files": [],
+  "source": "https://github.com/olymp62/WriteUps/tree/921b36e077cf986b45ecd08339dfdd7cc398f371/categories/Cryptography_and_information_protection/Button_phone"
+}

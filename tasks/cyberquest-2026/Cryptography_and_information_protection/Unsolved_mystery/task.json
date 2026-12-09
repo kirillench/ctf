@@ -1,0 +1,15 @@
+{
+  "id": "Cryptography_and_information_protection/Unsolved_mystery",
+  "name": "Неразгаданная тайна",
+  "category": "Защита информации и криптоанализ",
+  "author": "Murcellline",
+  "status": "incomplete",
+  "notes": "Не хватает исходного визуального материала с шифром.",
+  "value": 100,
+  "description": "description.md",
+  "flags": [
+    "VKA{Y0u_4rE_@_r3a1_CrYp7ogR4ph3r!!!}"
+  ],
+  "files": [],
+  "source": "https://github.com/olymp62/WriteUps/tree/921b36e077cf986b45ecd08339dfdd7cc398f371/categories/Cryptography_and_information_protection/Unsolved_mystery"
+}
