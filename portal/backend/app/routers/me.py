@@ -1,9 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app import competition, ctfd
+from app.directory import institutions
 from app.config import settings
 from app.db import get_db
 from app.models import (
@@ -104,6 +106,7 @@ def me(account: Account = Depends(current_account), db: Session = Depends(get_db
 
 
 class ProfileIn(BaseModel):
+    institution_from_catalog: bool = False
     last_name: str = ""
     first_name: str = ""
     middle_name: str = ""
@@ -156,7 +159,12 @@ def save_profile(data: ProfileIn, request: Request, account: Account, db: Sessio
     run("phone", lambda: normalize_phone(data.phone))
     run("region", lambda: normalize_place(data.region, "region"))
     run("city", lambda: normalize_place(data.city, "city"))
-    run("institution", lambda: normalize_institution(data.institution))
+    if data.institution in institutions(data.region, data.city, data.edu_type):
+        values["institution"] = data.institution
+    elif data.institution_from_catalog:
+        errors.append(FieldError("institution", "mismatch", "Выберите заведение в указанном населённом пункте"))
+    else:
+        run("institution", lambda: normalize_institution(data.institution))
 
     if data.edu_type not in (EduType.school, EduType.college):
         errors.append(FieldError("edu_type", "required", "Выберите: школа или колледж"))
@@ -189,6 +197,18 @@ def save_profile(data: ProfileIn, request: Request, account: Account, db: Sessio
     changed = any(getattr(p, key) != value for key, value in values.items())
     for key, value in values.items():
         setattr(p, key, value)
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        conflicts = []
+        if db.scalar(select(Participant.id).where(Participant.phone == values["phone"], Participant.id != p.id)):
+            conflicts.append(FieldError("phone", "already_used", "Этот номер уже указан у другого участника"))
+        if db.scalar(select(Participant.id).where(func.lower(Participant.nickname) == values["nickname"].lower(), Participant.id != p.id)):
+            conflicts.append(FieldError("nickname", "already_used", "Никнейм занят"))
+        if conflicts:
+            raise validation_error(conflicts)
+        raise
 
     if not consent_given:
         db.add(

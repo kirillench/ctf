@@ -1,26 +1,33 @@
-import type { InputHTMLAttributes, ReactNode } from "react";
+import { cloneElement, isValidElement, useId, type InputHTMLAttributes, type ReactNode } from "react";
 
 export function Field({
   label,
+  inputId,
   error,
   hint,
   required,
   children,
 }: {
   label: string;
+  inputId?: string;
   error?: string;
   hint?: string;
   required?: boolean;
   children: ReactNode;
 }) {
+  const generated = useId();
+  const id = inputId || generated;
+  const descriptionId = hint || error ? id + "-description" : undefined;
   return (
     <div className={"field" + (error ? " invalid" : "")}>
-      <label>
+      <label htmlFor={id}>
         {label} {required && <span className="req">*</span>}
       </label>
-      {children}
-      {hint && !error && <div className="hint">{hint}</div>}
-      {error && <div className="error">{error}</div>}
+      {isValidElement<InputHTMLAttributes<HTMLInputElement>>(children)
+        ? cloneElement(children, { id, "aria-invalid": !!error, "aria-required": required, "aria-describedby": descriptionId })
+        : children}
+      {hint && !error && <div className="hint" id={descriptionId}>{hint}</div>}
+      {error && <div className="error" id={descriptionId}>{error}</div>}
     </div>
   );
 }

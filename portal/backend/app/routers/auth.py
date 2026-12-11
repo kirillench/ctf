@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -61,7 +62,13 @@ def register(data: RegisterIn, request: Request, response: Response, db: Session
 
     account = Account(email=email, password_hash=hash_password(data.password))
     db.add(account)
-    db.flush()
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        if db.scalar(select(Account.id).where(Account.email == email)):
+            raise validation_error([FieldError("email", "already_used", "Эта почта уже зарегистрирована")])
+        raise
     db.add(Participant(account_id=account.id))
     db.add(
         Consent(

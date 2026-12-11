@@ -203,6 +203,8 @@ def unlock_hint(task_id: int, hint_id: int, request: Request,
 @router.get("/scoreboard")
 def scoreboard(request: Request, account: Account = Depends(current_account), db: Session = Depends(get_db)):
     p = _participant_ready(account)
+    if p.edu_type not in ("school", "college"):
+        raise api_error(403, "unknown_bracket", "Для рейтинга нужна зачётная группа")
     uid = _ctfd_id(db, p)
     status, body = _bridge("GET", "/bridge/scoreboard", request, params={"bracket": p.edu_type})
     if status != 200 or not body.get("success"):

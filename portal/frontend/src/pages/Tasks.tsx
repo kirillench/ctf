@@ -33,11 +33,13 @@ export default function Tasks() {
 
   return (
     <>
-      <h1>Задания</h1>
-      <p className="muted">Решено {solved.length} из {tasks.length}, баллов: {score}</p>
+      <header className="section-lead">
+        <div><h1>Задания</h1><p>Решено {solved.length} из {tasks.length}</p></div>
+        <div className="score-total"><strong>{score}</strong> баллов за решения</div>
+      </header>
       <div className="filters">
         {(["unsolved", "solved", "all"] as Filter[]).map((f) => (
-          <button key={f} className={filter === f ? "on" : ""} onClick={() => setFilter(f)}>
+          <button key={f} aria-pressed={filter === f} className={filter === f ? "on" : ""} onClick={() => setFilter(f)}>
             {f === "unsolved" ? "Нерешённые" : f === "solved" ? "Решённые" : "Все"}
           </button>
         ))}
@@ -47,7 +49,9 @@ export default function Tasks() {
       )}
       {grouped.map(([category, list]) => (
         <section key={category}>
-          <h2>{category}</h2>
+          <h2 className="category-heading">{category}
+            <small>{solved.filter(task => task.category === category).length} / {tasks.filter(task => task.category === category).length} решено</small>
+          </h2>
           <div className="tasks">
             {list.map((t) =>
               t.locked ? (

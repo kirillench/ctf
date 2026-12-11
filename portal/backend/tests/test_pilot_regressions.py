@@ -12,6 +12,7 @@ from sqlalchemy.pool import StaticPool
 from starlette.requests import Request
 
 from app import ctfd
+from app import directory
 from app.config import settings
 from app.db import Base, get_db
 from app.main import app
@@ -160,3 +161,42 @@ def test_legacy_catalog_is_complete_and_original_files_match():
     catalog = module.load_catalog(root / "tasks/cyberquest-2026")
     assert len(catalog) == 26
     assert sum(task["status"] == "ready" for task in catalog) == 5
+
+def test_directory_search_is_scoped_to_city_and_type(monkeypatch):
+    monkeypatch.setattr(directory, "catalog", lambda: {
+        "Регион": {"Город": {"school": ["Школа № 1"], "college": ["Колледж № 1"]}},
+    })
+    assert directory.options("institution", "Регион", "Город", "school", "№ 1") == ["Школа № 1"]
+    assert directory.options("institution", "Регион", "Другой город", "school", "") == []
+
+
+@pytest.mark.parametrize("group", ["school", "college"])
+def test_scoreboard_uses_group_from_profile(db, http_request, monkeypatch, group):
+    account = db.get(Account, 1)
+    account.participant.edu_type = group
+    monkeypatch.setattr(tasks.competition, "phase", lambda: "running")
+    monkeypatch.setattr(tasks, "_ctfd_id", lambda *args: 42)
+    def bridge(method, path, request, params):
+        assert params == {"bracket": group}
+        return 200, {"success": True, "data": []}
+    monkeypatch.setattr(tasks, "_bridge", bridge)
+    assert tasks.scoreboard(http_request, account, db) == {"bracket": group, "rows": []}
+
+def test_profile_validates_catalog_location_and_accepts_manual_entry(db, http_request, monkeypatch):
+    account = db.get(Account, 1)
+    monkeypatch.setattr(settings, "competition_start", None)
+    monkeypatch.setattr(settings, "profile_moderation", True)
+    monkeypatch.setattr(directory, "catalog", lambda: {
+        "Рязанская область": {"Рязань": {"school": ["Школа № 1"]}},
+    })
+    values = me.profile_view(db, account)["profile"]
+    profile = me.ProfileIn(**{**values, "middle_name": ""})
+    profile.institution_from_catalog = True
+    profile.institution = "Другая школа"
+    with pytest.raises(HTTPException) as exc:
+        me.save_profile(profile, http_request, account, db)
+    assert exc.value.status_code == 422
+    assert exc.value.detail["errors"][0]["field"] == "institution"
+    profile.institution_from_catalog = False
+    saved = me.save_profile(profile, http_request, account, db)
+    assert saved["profile"]["institution"] == "Другая школа"

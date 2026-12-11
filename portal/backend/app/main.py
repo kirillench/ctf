@@ -6,6 +6,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import select
 
 from app import competition
+from app import directory
 from app.config import settings
 from app.db import SessionLocal
 from app.models import Account, Role
@@ -50,6 +51,7 @@ async def on_http_error(request: Request, exc: HTTPException):
 
 
 app.include_router(auth.router)
+app.include_router(directory.router)
 app.include_router(me.router)
 app.include_router(tasks.router)
 app.include_router(admin.router)

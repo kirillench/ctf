@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
-import { BrowserRouter, Navigate, NavLink, Route, Routes, useNavigate } from "react-router-dom";
+import { BrowserRouter, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { SessionProvider, useSession } from "./session";
 import { Spinner } from "./components/ui";
-import Login from "./pages/Login";
-import Register from "./pages/Register";
+import AuthForm, { AuthLayout } from "./pages/Auth";
+import Landing from "./pages/Landing";
 import Forgot from "./pages/Forgot";
 import Cabinet from "./pages/Cabinet";
 import ProfilePage from "./pages/Profile";
@@ -16,12 +16,17 @@ import Admin from "./pages/Admin";
 function Header() {
   const { me, logout } = useSession();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const authPage = pathname === "/login" || pathname === "/register";
   const isStaff = me && me.role !== "participant";
   const ready = me?.profile_status === "ready";
   return (
     <header className="header">
       <div className="header-inner">
-        <NavLink to="/" className="brand">CTF-олимпиада</NavLink>
+        <NavLink to="/" className="brand">
+          <img src="/academy-emblem.png" alt="" width="32" height="37" />
+          <span>CTF-олимпиада <small>Академия имени А. Ф. Можайского</small></span>
+        </NavLink>
         {me && !me.must_change_password && (
           <nav className="nav">
             {!isStaff && <NavLink to="/cabinet">Кабинет</NavLink>}
@@ -45,12 +50,8 @@ function Header() {
                 Выйти
               </button>
             </>
-          ) : (
-            <>
-              <NavLink to="/login">Вход</NavLink>
-              <NavLink to="/register" className="btn small">Регистрация</NavLink>
-            </>
-          )}
+          ) : authPage ? <NavLink to="/">Об олимпиаде</NavLink>
+            : <NavLink to="/login">Личный кабинет <span aria-hidden="true">↗</span></NavLink>}
         </div>
       </div>
     </header>
@@ -70,20 +71,23 @@ function Private({ children, staff }: { children: ReactNode; staff?: boolean }) 
 function Home() {
   const { me, loading } = useSession();
   if (loading) return <Spinner />;
-  if (!me) return <Navigate to="/login" replace />;
+  if (!me) return <Landing />;
   return <Navigate to={me.role === "participant" ? "/cabinet" : "/admin"} replace />;
 }
 
-export default function App() {
+function Portal() {
+  const { pathname } = useLocation();
+  const page = ["/login", "/register"].includes(pathname) ? "access" : pathname;
   return (
-    <BrowserRouter>
-      <SessionProvider>
+    <>
         <Header />
-        <main className="main">
+        <main className="main" key={page}>
           <Routes>
             <Route path="/" element={<Home />} />
-            <Route path="/login" element={<Login />} />
-            <Route path="/register" element={<Register />} />
+            <Route element={<AuthLayout />}>
+              <Route path="/login" element={<AuthForm key="login" mode="login" />} />
+              <Route path="/register" element={<AuthForm key="register" mode="register" />} />
+            </Route>
             <Route path="/forgot" element={<Forgot />} />
             <Route path="/password" element={<ChangePassword />} />
             <Route path="/cabinet" element={<Private><Cabinet /></Private>} />
@@ -95,7 +99,10 @@ export default function App() {
             <Route path="*" element={<p>Страница не найдена. <NavLink to="/">На главную</NavLink></p>} />
           </Routes>
         </main>
-      </SessionProvider>
-    </BrowserRouter>
+    </>
   );
+}
+
+export default function App() {
+  return <BrowserRouter><SessionProvider><Portal /></SessionProvider></BrowserRouter>;
 }

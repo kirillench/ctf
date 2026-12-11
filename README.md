@@ -14,7 +14,9 @@
 - **Восстановление доступа через организатора:** заявка «Забыли пароль» → организатор звонит на телефон из профиля → выдаёт временный пароль → участник обязан сменить его при входе.
 - **Раздел «Организатору»:** поиск участников, блокировка, допуск к заданиям, заявки на сброс пароля. Действия пишутся в журнал.
 
-Пока нет: TG-бота, справочника учебных заведений, выгрузки в Excel, итогов и дипломов, квиз-плагина (см. этапы в схеме).
+Справочник в профиле работает локально. Города взяты из [HFLabs](https://github.com/hflabs/city), названия школ и колледжей — из [выгрузки Geofabrik](https://download.geofabrik.de/russia.html), © [участники OpenStreetMap](https://www.openstreetmap.org/copyright). Производная база распространяется по [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). В неё входят организации с указанным населённым пунктом, для которых удалось определить регион. Недостающие названия участник вводит вручную.
+
+Файл `portal/backend/app/education.json.gz` можно обновить командой `python scripts/build_directory.py city.csv russia-latest.osm.pbf portal/backend/app/education.json.gz` с установленным пакетом `osmium`.
 
 ## Состав
 
@@ -76,14 +78,14 @@ python scripts/import_legacy_tasks.py tasks/cyberquest-2026 --check
 После запуска стенда загрузите готовые задания в CTFd:
 
 ```bash
-docker compose exec ctfd /opt/venv/bin/python /opt/import_legacy_tasks.py /opt/legacy-tasks
+docker compose exec -e PYTHONPATH=/opt/CTFd ctfd /opt/venv/bin/python /opt/import_legacy_tasks.py /opt/legacy-tasks
 ```
 
 Задания появятся скрытыми в админке CTFd. После проверки организатором
 их можно открыть через админку или повторить команду с `--publish`:
 
 ```bash
-docker compose exec ctfd /opt/venv/bin/python /opt/import_legacy_tasks.py /opt/legacy-tasks --publish
+docker compose exec -e PYTHONPATH=/opt/CTFd ctfd /opt/venv/bin/python /opt/import_legacy_tasks.py /opt/legacy-tasks --publish
 ```
 
 Повторный импорт сохраняет существующие задания и баллы участников.

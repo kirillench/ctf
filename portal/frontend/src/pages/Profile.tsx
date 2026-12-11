@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { api, ApiError, type Me } from "../api";
 import { useSession } from "../session";
 import { Alert, Field } from "../components/ui";
+import DirectoryField from "../components/DirectoryField";
 
 const SCHOOL_GRADES = [5, 6, 7, 8, 9, 10, 11];
 const COLLEGE_COURSES = [1, 2, 3, 4];
@@ -22,6 +23,7 @@ export default function ProfilePage({ accountId, onSaved }: { accountId?: number
   const [error, setError] = useState("");
   const [saved, setSaved] = useState("");
   const [busy, setBusy] = useState(false);
+  const [institutionFromCatalog, setInstitutionFromCatalog] = useState(false);
 
   useEffect(() => {
     if (!accountId) return;
@@ -54,7 +56,8 @@ export default function ProfilePage({ accountId, onSaved }: { accountId?: number
     const wasIncomplete = me!.profile_status === "incomplete";
     try {
       const path = accountId ? `/api/admin/accounts/${accountId}/profile` : "/api/me/profile";
-      const updated = await api<Me>(path, { method: "PUT", body: { ...form, grade: form!.grade || null } });
+      const updated = await api<Me>(path, { method: "PUT", body: { ...form, grade: form!.grade || null,
+        institution_from_catalog: institutionFromCatalog } });
       const fresh = accountId ? updated : await refreshSession();
       if (accountId) {
         setParticipant(updated);
@@ -103,23 +106,30 @@ export default function ProfilePage({ accountId, onSaved }: { accountId?: number
         <fieldset disabled={locked}>
           <legend>Учёба</legend>
           <Field label="Где вы учитесь" required error={errors.edu_type}>
-            <select value={form.edu_type} onChange={(e) => setForm({ ...form, edu_type: e.target.value, grade: "" })}>
+            <select value={form.edu_type} onChange={(e) => {
+              setInstitutionFromCatalog(false);
+              setForm({ ...form, edu_type: e.target.value, grade: "", institution: "" });
+            }}>
               <option value="">— выберите —</option>
               <option value="school">Школа</option>
               <option value="college">Колледж / техникум</option>
             </select>
           </Field>
           <div className="row">
-            <Field label="Регион" required error={errors.region} hint="Например: Рязанская область">
-              <input type="text" value={form.region} onChange={set("region")} />
-            </Field>
-            <Field label="Населённый пункт" required error={errors.city} hint="Например: г. Рязань">
-              <input type="text" value={form.city} onChange={set("city")} />
-            </Field>
+            <DirectoryField field="region" label="Регион" value={form.region} error={errors.region}
+              onSelect={region => { if (region !== form.region) {
+                setInstitutionFromCatalog(false); setForm({ ...form, region, city: "", institution: "" });
+              } }} />
+            <DirectoryField field="city" label="Населённый пункт" value={form.city} region={form.region}
+              disabled={!form.region} error={errors.city} onSelect={city => { if (city !== form.city) {
+                setInstitutionFromCatalog(false); setForm({ ...form, city, institution: "" });
+              } }} />
           </div>
-          <Field label="Учебное заведение" required error={errors.institution} hint="Полное название, например: МБОУ «Школа № 5»">
-            <input type="text" value={form.institution} onChange={set("institution")} />
-          </Field>
+          <DirectoryField field="institution" label="Учебное заведение" value={form.institution}
+            city={form.city} region={form.region} kind={form.edu_type} error={errors.institution}
+            disabled={!form.city || !form.edu_type} onSelect={(institution, manual) => {
+              setInstitutionFromCatalog(!manual); setForm({ ...form, institution });
+            }} />
           <Field label={form.edu_type === "college" ? "Курс" : "Класс"} required error={errors.grade}>
             <select value={form.grade} onChange={set("grade")} disabled={!form.edu_type}>
               <option value="">— выберите —</option>

@@ -18,7 +18,12 @@ export default function Scoreboard() {
   if (!data) return <Spinner />;
   return (
     <>
-      <h1>Рейтинг: {data.bracket === "school" ? "школьники" : "студенты колледжей"}</h1>
+      <header className="section-lead">
+        <div><h1>Рейтинг</h1><p>{data.bracket === "school" ? "Школьники" : "Студенты колледжей"}</p></div>
+        {data.rows.some(row => row.me) && <div className="score-total">
+          <strong>{data.rows.find(row => row.me)?.place}</strong> ваше место
+        </div>}
+      </header>
       {data.rows.length === 0 ? (
         <p className="muted">Пока никто не набрал баллов.</p>
       ) : (
