@@ -14,9 +14,9 @@
 - **Восстановление доступа через организатора:** заявка «Забыли пароль» → организатор звонит на телефон из профиля → выдаёт временный пароль → участник обязан сменить его при входе.
 - **Раздел «Организатору»:** поиск участников, блокировка, допуск к заданиям, заявки на сброс пароля. Действия пишутся в журнал.
 
-Справочник в профиле работает локально. Города взяты из [HFLabs](https://github.com/hflabs/city), названия школ и колледжей — из [выгрузки Geofabrik](https://download.geofabrik.de/russia.html), © [участники OpenStreetMap](https://www.openstreetmap.org/copyright). Производная база распространяется по [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). В неё входят организации с указанным населённым пунктом, для которых удалось определить регион. Недостающие названия участник вводит вручную.
+Справочник в профиле работает локально. Города взяты из [HFLabs](https://github.com/hflabs/city), названия школ и колледжей — из [выгрузки Geofabrik](https://download.geofabrik.de/russia.html), © [участники OpenStreetMap](https://www.openstreetmap.org/copyright). Производная база распространяется по [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). В неё входят организации, для которых удалось установить регион и населённый пункт по адресу или границам на карте. Недостающие названия участник вводит вручную.
 
-Файл `portal/backend/app/education.json.gz` можно обновить командой `python scripts/build_directory.py city.csv russia-latest.osm.pbf portal/backend/app/education.json.gz` с установленным пакетом `osmium`.
+Для обновления выгрузите объекты командой `python scripts/extract_education_map.py russia-latest.osm.pbf city.csv places.osm.pbf`. Затем выполните `python scripts/build_directory.py city.csv places.osm.pbf portal/backend/app/education.json.gz` с установленными пакетами `osmium` и `shapely`. Для объектов без однозначного адреса скрипт ищет населённый пункт по попаданию координат в его границы.
 
 ## Состав
 

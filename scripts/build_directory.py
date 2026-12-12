@@ -1,7 +1,7 @@
 """Build the offline directory from HFLabs city.csv and Geofabrik russia-latest.osm.pbf.
 
-Usage: python build_directory.py city.csv russia.osm.pbf education.json.gz
-Requires the osmium Python package. OSM data © OpenStreetMap contributors (ODbL).
+Usage: python build_directory.py city.csv filtered-places.osm.pbf education.json.gz
+Requires osmium and shapely. OSM data © OpenStreetMap contributors (ODbL).
 """
 import csv
 import gzip
@@ -12,6 +12,9 @@ from collections import defaultdict
 from pathlib import Path
 
 import osmium
+from shapely import from_wkb
+from shapely.geometry import Point
+from shapely.strtree import STRtree
 
 
 def key(text):
@@ -33,27 +36,59 @@ def build(city_path, map_path):
                 regions[key(region)] = region
                 directory[region].setdefault(city, {})
                 locations[key(city)].add((region, city))
-    source = osmium.FileProcessor(map_path).with_filter(osmium.filter.KeyFilter("amenity"))
+    polygons = []
+    polygon_places = []
+    pending = []
+    factory = osmium.geom.WKBFactory()
+    source = osmium.FileProcessor(map_path).with_locations().with_areas()
     for item in source:
         tags = item.tags
+        if item.is_area() and (tags.get("place") in {"city", "town", "village"} or tags.get("admin_level") == "8"):
+            place = tags.get("name:ru") or tags.get("name") or ""
+            candidates = locations.get(key(place), set())
+            if len(candidates) == 1:
+                try:
+                    polygon = from_wkb(factory.create_multipolygon(item))
+                    if polygon.is_valid and not polygon.is_empty:
+                        polygons.append(polygon)
+                        polygon_places.append(next(iter(candidates)))
+                except (RuntimeError, ValueError):
+                    pass
+            continue
         kind = tags.get("amenity")
         name = " ".join((tags.get("name:ru") or tags.get("name") or "").split())
         if kind not in {"college", "school"} or not 3 <= len(name) <= 200:
             continue
         city = (tags.get("addr:city") or tags.get("addr:place") or "").strip()
         city = re.sub(r"^(город\s+|г\.\s*)", "", city, flags=re.I)
-        if not city or len(city) > 100:
+        if len(city) > 100:
             continue
         candidates = locations.get(key(city), set())
         region = regions.get(key(tags.get("addr:region", "")))
-        if region:
+        if region and city:
             matches = [place for area, place in candidates if area == region]
             city = matches[0] if matches else city
         elif len(candidates) == 1:
             region, city = next(iter(candidates))
         else:
+            if item.is_node() and item.location.valid():
+                pending.append((Point(item.location.lon, item.location.lat), name, kind))
+            elif item.is_area():
+                try:
+                    shape = from_wkb(factory.create_multipolygon(item))
+                    if not shape.is_empty:
+                        pending.append((shape.representative_point(), name, kind))
+                except (RuntimeError, ValueError):
+                    pass
             continue
         directory[region].setdefault(city, {}).setdefault(kind, set()).add(name)
+    tree = STRtree(polygons)
+    for point, name, kind in pending:
+        matches = tree.query(point, predicate="within")
+        if len(matches):
+            nearest_boundary = min(matches, key=lambda idx: polygons[idx].area)
+            region, city = polygon_places[nearest_boundary]
+            directory[region][city].setdefault(kind, set()).add(name)
     return {r: {c: {k: sorted(names) for k, names in kinds.items()} for c, kinds in sorted(cities.items())}
             for r, cities in sorted(directory.items())}
 
