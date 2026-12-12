@@ -23,7 +23,7 @@ function Header() {
   return (
     <header className="header">
       <div className="header-inner">
-        <NavLink to="/" className="brand">
+        <NavLink to="/" reloadDocument={!me} className="brand">
           <img src="/academy-emblem.png" alt="" width="32" height="37" />
           <span>CTF-олимпиада <small>Академия имени А. Ф. Можайского</small></span>
         </NavLink>
@@ -50,7 +50,7 @@ function Header() {
                 Выйти
               </button>
             </>
-          ) : authPage ? <NavLink to="/">Об олимпиаде</NavLink>
+          ) : authPage ? <NavLink to="/" reloadDocument>Об олимпиаде</NavLink>
             : <NavLink to="/login">Личный кабинет <span aria-hidden="true">↗</span></NavLink>}
         </div>
       </div>
