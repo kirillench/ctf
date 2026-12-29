@@ -150,7 +150,9 @@ def test_participant_cannot_edit_as_organizer_or_bypass_profile_lock(db, monkeyp
 
 
 def test_legacy_catalog_is_complete_and_original_files_match():
-    root = Path(__file__).resolve().parents[3]
+    # В образе путь короче (/app/tests), а родитель корня остаётся корнем.
+    backend = Path(__file__).resolve().parent.parent
+    root = backend.parent.parent
     script = root / "scripts/import_legacy_tasks.py"
     # The backend Docker image contains only the backend. Archive checks run from the checkout.
     if not script.exists():
