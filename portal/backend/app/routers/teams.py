@@ -3,14 +3,14 @@ import secrets
 import unicodedata
 
 from fastapi import APIRouter, Depends, Request, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app import competition, scoring
+from app import competition, roster, scoring
 from app.db import get_db
-from app.models import Account, Membership, Participant, PointRules, ProfileStatus, Role, Team
+from app.models import Account, AccountStatus, Membership, Participant, PointRules, ProfileStatus, Role, Team
 from app.security import api_error, audit, current_account, require_organizer
 
 router = APIRouter(prefix="/api/team", tags=["teams"])
@@ -24,16 +24,32 @@ class Invite(BaseModel):
     token: str = Field(pattern=r"^[A-Za-z0-9_-]{32}$")
 
 
+class Leave(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    team_id: int = Field(gt=0, le=2147483647)
+
+
+class Kick(Leave):
+    participant_id: int = Field(gt=0, le=2147483647)
+
+
+def check_open(db, *, lock=False):
+    if competition.info(db, lock_schedule=lock)["teams_locked"]:
+        raise api_error(409, "teams_locked", "Составы команд зафиксированы. Изменения закрыты.")
+
+
 def participant(account: Account, db: Session, *, writing=False):
     if account.role != Role.participant:
         raise api_error(403, "participant", "Команды доступны только участникам")
     if writing:
-        db.execute(select(Account.id).where(Account.id == account.id).with_for_update())
+        status = db.scalar(select(Account.status).where(Account.id == account.id).with_for_update())
+        if status != AccountStatus.active:
+            raise api_error(403, "inactive", "Аккаунт недоступен")
     p = account.participant
     if not p or p.profile_status != ProfileStatus.ready:
         raise api_error(403, "profile", "Сначала заполните профиль и получите допуск")
-    if writing and competition.phase(db) == "after":
-        raise api_error(409, "finished", "Соревнование завершено")
+    if writing:
+        check_open(db)
     return p
 
 
@@ -42,8 +58,9 @@ def describe(db, team, pid):
                       .join(Participant, Participant.id == Membership.participant_id)
                       .where(Membership.team_id == team.id).order_by(Membership.slot)).all()
     captain = any(slot == 1 and member == pid for slot, _, member in rows)
-    return {"name": team.name, "captain": captain, "invite": team.invite if captain else None,
-            "members": [{"nickname": name, "captain": slot == 1, "me": member == pid}
+    return {"id": team.id, "name": team.name, "captain": captain,
+            "invite": team.invite if captain and not competition.info(db)["teams_locked"] else None,
+            "members": [{"participant_id": member, "nickname": name, "captain": slot == 1, "me": member == pid}
                         for slot, name, member in rows]}
 
 
@@ -51,12 +68,18 @@ def describe(db, team, pid):
 def mine(response: Response, account: Account = Depends(current_account), db: Session = Depends(get_db)):
     response.headers["Cache-Control"] = "private, no-store"
     p = participant(account, db)
-    seat = db.get(Membership, p.id)
-    return describe(db, db.get(Team, seat.team_id), p.id) if seat else None
+    team = db.scalar(select(Team).join(Membership).where(Membership.participant_id == p.id)
+                     .with_for_update(read=True, of=Team))
+    if team and db.scalar(select(Membership.team_id).where(Membership.participant_id == p.id)) == team.id:
+        return describe(db, team, p.id)
+    return None
 
 
-def commit(db):
+def commit(db, *, roster_change=True):
     try:
+        # После ожидания блокировки команды время старта уже могло наступить.
+        if roster_change:
+            check_open(db, lock=True)
         db.commit()
     except IntegrityError:
         db.rollback()
@@ -101,6 +124,7 @@ def from_invite(data, db, lock=False):
 @router.post("/preview")
 def preview(data: Invite, account: Account = Depends(current_account), db: Session = Depends(get_db)):
     participant(account, db)
+    check_open(db)
     team = from_invite(data, db)
     return {"name": team.name, "size": len(describe(db, team, None)["members"])}
 
@@ -124,6 +148,47 @@ def join(data: Invite, request: Request, account: Account = Depends(current_acco
     audit(db, account, "team.join", account.id, request, details=f"team={team.id}")
     commit(db)
     return describe(db, team, p.id)
+
+
+def locked_team(db, team_id, pid):
+    team = db.scalar(select(Team).join(Membership).where(
+        Team.id == team_id, Membership.participant_id == pid).with_for_update(of=Team))
+    seat = db.get(Membership, pid, populate_existing=True)
+    if not team or not seat or seat.team_id != team.id:
+        raise api_error(409, "team_changed", "Состав изменился. Обновите команду.")
+    return team, seat
+
+
+@router.post("/leave")
+def leave(data: Leave, request: Request, account: Account = Depends(current_account),
+          db: Session = Depends(get_db)):
+    p = participant(account, db, writing=True)
+    team, _ = locked_team(db, data.team_id, p.id)
+    roster.remove_members(db, [p.id])
+    audit(db, account, "team.leave", account.id, request, details=f"team={team.id}")
+    commit(db)
+    return None
+
+
+@router.post("/kick")
+def kick(data: Kick, request: Request, account: Account = Depends(current_account),
+         db: Session = Depends(get_db)):
+    p = participant(account, db, writing=True)
+    team, seat = locked_team(db, data.team_id, p.id)
+    if seat.slot != 1:
+        raise api_error(403, "captain", "Исключать участников может только капитан")
+    if data.participant_id == p.id:
+        raise api_error(409, "self", "Чтобы выйти из команды, нажмите «Выйти из команды»")
+    target = db.get(Membership, data.participant_id)
+    if not target or target.team_id != team.id:
+        raise api_error(409, "team_changed", "Этого участника нет в вашей команде")
+    roster.remove_members(db, [data.participant_id], rotate=True)
+    audit(db, account, "team.kick", None, request,
+          details=f"team={team.id}, participant={data.participant_id}")
+    db.flush()
+    result = describe(db, team, p.id)
+    commit(db)
+    return result
 
 
 class RulesIn(BaseModel):
@@ -159,17 +224,17 @@ def save_rules(data: RulesIn, request: Request, org: Account = Depends(require_o
     for k, v in data.model_dump().items():
         setattr(row, k, v)
     audit(db, org, "team.rules", None, request, details=data.model_dump_json())
-    commit(db)
+    commit(db, roster_change=False)
     return read_rules(org, db)
 
 
 @router.post("/rotate")
 def rotate(request: Request, account: Account = Depends(current_account), db: Session = Depends(get_db)):
     p = participant(account, db, writing=True)
-    seat = db.get(Membership, p.id)
-    if not seat or seat.slot != 1:
+    team_id = db.scalar(select(Membership.team_id).where(Membership.participant_id == p.id))
+    team, seat = locked_team(db, team_id, p.id)
+    if seat.slot != 1:
         raise api_error(403, "captain", "Только капитан может изменить ссылку")
-    team = db.get(Team, seat.team_id, with_for_update=True)
     team.invite = secrets.token_urlsafe(24)
     audit(db, account, "team.rotate", account.id, request, details=f"team={team.id}")
     commit(db)

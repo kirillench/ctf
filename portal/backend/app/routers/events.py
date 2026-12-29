@@ -28,6 +28,7 @@ def commit(db: Session):
 class ScheduleIn(BaseModel):
     start: AwareDatetime | None
     end: AwareDatetime | None
+    tasks_visible: bool | None = None
     version: int = Field(ge=0)
 
 
@@ -44,7 +45,10 @@ def schedule(data: ScheduleIn, request: Request, org: Account = Depends(require_
         row = EventSchedule(id=1)
         db.add(row)
     row.start, row.end = start, end
-    audit(db, org, "schedule.update", None, request, details=f"start={start}, end={end}")
+    if data.tasks_visible is not None:
+        row.tasks_visible = data.tasks_visible
+    audit(db, org, "schedule.update", None, request,
+          details=f"start={start}, end={end}, tasks_visible={row.tasks_visible}")
     commit(db)
     return competition.info(db)
 

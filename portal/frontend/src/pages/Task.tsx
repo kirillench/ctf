@@ -3,12 +3,14 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import DOMPurify from "dompurify";
 import { api, ApiError, type TaskDetail } from "../api";
 import { Alert, Spinner } from "../components/ui";
+import { useSession } from "../session";
 
 import "./files.css";
 
 type AttemptResult = { status: string; message: string };
 
 export default function Task() {
+  const { me } = useSession();
   const { id } = useParams();
   const { search } = useLocation();
   const back = { pathname: "/tasks", search };
@@ -120,7 +122,8 @@ export default function Task() {
         <aside>
         <h2>{task.solved ? "Дело раскрыто" : "Проверка флага"}</h2>
         {task.solved && !result && <p>Задание решено.</p>}
-        {!task.has_team && <p><Link to="/cabinet">Создайте команду или вступите по приглашению</Link>, чтобы сдать ответ.</p>}
+        {!task.has_team && <p>{me?.competition.teams_locked ? "Составы зафиксированы. Обратитесь к организатору."
+          : <><Link to="/cabinet">Создайте команду или вступите по приглашению</Link>, чтобы сдать ответ.</>}</p>}
         {!task.solved && task.can_submit && task.has_team && (
           <form className="flag-form" onSubmit={submit}>
             <input type="text" aria-label="Флаг" autoCapitalize="none" autoCorrect="off" value={flag} onChange={(e) => setFlag(e.target.value)} placeholder="vka{...}" autoComplete="off" spellCheck={false} />

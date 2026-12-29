@@ -30,11 +30,42 @@ type Summary = {
   groups: Record<string, number>; states: Record<string, number>;
   regions: [string, number][]; days: Record<string, number>;
 };
-const states: Record<string, string> = { incomplete: "Не заполнен", review: "На проверке", ready: "Допущен", blocked: "Заблокирован" };
+const states: Record<string, string> = { incomplete: "Не заполнен", review: "На проверке", ready: "Допущен", blocked: "Заблокирован", deleting: "Ожидает удаления" };
 const actions: Record<string, string> = { new: "Новая", done: "Выполнена", rejected: "Отклонена" };
 const empty = { q: "", status: "", group: "", region: "" };
 const size = 25;
 const message = (e: unknown) => e instanceof ApiError ? e.message : "Не удалось выполнить запрос";
+
+function DeleteDialog({ targets, busy, onCancel, onDelete }: {
+  targets: Row[]; busy: boolean; onCancel: () => void; onDelete: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [count, setCount] = useState("");
+  const multiple = targets.length > 1;
+  useEffect(() => {
+    const dialog = ref.current!;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+  return <dialog className="org-dialog org-delete" ref={ref} aria-labelledby="delete-title"
+    onCancel={e => { e.preventDefault(); if (!busy) onCancel(); }}>
+    <h2 id="delete-title">{multiple ? "Удалить выбранные аккаунты?" : "Удалить участника?"}</h2>
+    <ul>{targets.map(r => <li key={r.account_id}>
+      <b>{r.full_name || r.nickname || "Участник № " + r.account_id}</b> · {r.email}
+    </li>)}</ul>
+    <p>Профили, игровые аккаунты, решения и баллы будут удалены без возможности отмены. Места в рейтинге могут измениться.</p>
+    <p>Если удалён капитан, его место займёт следующий участник. Пустая команда будет удалена.</p>
+    {multiple && <label>Для подтверждения введите число участников <b>{targets.length}</b>
+      <input type="text" inputMode="numeric" autoComplete="off" disabled={busy}
+        value={count} onChange={e => setCount(e.target.value)} />
+    </label>}
+    <div>
+      <button className="btn secondary" disabled={busy} onClick={onCancel}>Отмена</button>
+      <button className="btn danger" disabled={busy || (multiple && count.trim() !== String(targets.length))}
+        onClick={onDelete}>{busy ? "Удаляем…" : "Удалить навсегда"}</button>
+    </div>
+  </dialog>;
+}
 
 function Analytics({ data, select }: { data: Summary; select: (region: string) => void }) {
   const peak = Math.max(1, ...Object.values(data.days));
@@ -81,10 +112,38 @@ export default function Admin() {
   const [statsError, setStatsError] = useState("");
   const [temp, setTemp] = useState<{ who: string; password: string } | null>(null);
   const [editing, setEditing] = useState<number | null>(null);
+  const [selected, setSelected] = useState<number[]>([]);
+  const [targets, setTargets] = useState<Row[]>([]);
+  const [notice, setNotice] = useState("");
   const registry = useRef<HTMLElement>(null);
   const modal = useRef<HTMLDialogElement>(null);
   const people = tab === "people";
   const refresh = () => setVersion(v => v + 1);
+  const checked = rows.filter(r => selected.includes(r.account_id));
+
+  async function remove() {
+    if (busy || !targets.length) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const { deleted } = await api<{ deleted: number }>("/api/admin/participants/delete", {
+        method: "POST",
+        body: { account_ids: targets.map(r => r.account_id), confirm_count: targets.length },
+      });
+      setNotice("Удалено аккаунтов — " + deleted + ".");
+      setRequests([]);
+    } catch (e) {
+      setNotice("");
+      setError(message(e) + " Проверьте обновлённый список.");
+    } finally {
+      setTargets([]);
+      setBusy(false);
+      setSelected([]);
+      refresh();
+      registry.current?.scrollIntoView({ block: "start" });
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -97,7 +156,7 @@ export default function Admin() {
   useEffect(() => {
     let active = true;
     setLoading(true);
-    setError("");
+    setSelected([]);
     const params = new URLSearchParams(people ? filters : { status: requestState });
     params.set("offset", String(page * size));
     params.set("limit", String(size));
@@ -110,7 +169,7 @@ export default function Admin() {
         setRows(data.rows);
         setManual(data.manual_reset ?? true);
         setTotal(data.total);
-        if (!data.rows.length && page) setPage(0);
+        if (!data.rows.length && page) setPage(Math.max(0, Math.ceil(data.total / size) - 1));
       } else {
         const data = await api<{ rows: ResetReq[]; total: number }>("/api/admin/" + path + "?" + params);
         if (!active) return;
@@ -124,6 +183,8 @@ export default function Admin() {
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [people, filters, requestState, page, version]);
+
+  useEffect(() => { setError(""); setNotice(""); }, [people, filters, requestState, page]);
 
   useEffect(() => {
     if ((editing !== null || temp) && !modal.current?.open) modal.current?.showModal();
@@ -214,16 +275,21 @@ export default function Admin() {
           {manual && <button aria-pressed={!people} onClick={() => { setTab("access"); setPage(0); }}>
             Сброс пароля {summary?.pending ? "· " + summary.pending : ""}
           </button>}
-          <button disabled={busy || loading} onClick={refresh}>Обновить</button>
+          <button disabled={busy || loading} onClick={() => { setError(""); setNotice(""); refresh(); }}>Обновить</button>
         </div>
         <Alert kind="err">{error}</Alert>
+        <div role="status"><Alert kind="ok">{notice}</Alert></div>
+        {people && !!summary?.states.deleting && <p className="org-pending">
+          Ожидают удаления — {summary.states.deleting}. Выберите эти аккаунты и повторите удаление.
+          {" "}<button onClick={() => { setSearch(""); filter({ ...empty, status: "deleting" }); }}>Показать</button>
+        </p>}
         {people ? <form className="org-filters" onSubmit={e => {
           e.preventDefault();
           const q = search.trim();
           filter({ q: /^[+()0-9 -]{10,}$/.test(q) ? q.replace(/\D/g, "").replace(/^8(?=\d{10}$)/, "7") : q });
         }}>
           <div><input type="search" aria-label="Поиск участников" placeholder="Поиск по анкетам" title="ФИО, ник, почта, телефон или школа"
-            maxLength={254} value={search} onChange={e => setSearch(e.target.value)} />
+            maxLength={254} value={search} onChange={e => { setSearch(e.target.value); setSelected([]); }} />
             <button type="submit">Найти</button></div>
           <select aria-label="Статус профиля" value={filters.status} onChange={e => filter({ status: e.target.value })}>
             <option value="">Все статусы</option>
@@ -245,26 +311,46 @@ export default function Admin() {
           {people && <small>Просмотр списка записывается в журнал.</small>}
         </div>
         {!loading && !total && !error && <p>{people ? "Нет подходящих участников." : "Заявок нет."}</p>}
+        {!loading && people && !!rows.length && <div className="org-selection">
+          <label><input type="checkbox" disabled={busy} checked={checked.length === rows.length}
+            ref={el => { if (el) el.indeterminate = !!checked.length && checked.length < rows.length; }}
+            onChange={e => setSelected(e.target.checked ? rows.map(r => r.account_id) : [])} />
+            Выбрать всех на странице</label>
+          {!!checked.length && <>
+            <button disabled={busy} onClick={() => setSelected([])}>Снять выделение</button>
+            <button className="btn danger" disabled={busy} onClick={() => setTargets(checked)}>
+              Удалить выбранных ({checked.length})
+            </button>
+          </>}
+        </div>}
         {!loading && people && !!rows.length && <div className="org-row org-labels" aria-hidden="true">
           <span>Участник</span><span>Контакты</span><span>Учёба</span><span>Статус</span><span />
         </div>}
         {!loading && people && rows.map(r => {
-          const state = r.status === "blocked" ? "blocked" : r.profile_status || "incomplete";
+          const state = r.status === "active" ? r.profile_status || "incomplete" : r.status;
           const prefix = "accounts/" + r.account_id + "/";
-          return <article className="org-row" key={r.account_id}>
-            <div><b>{r.full_name || r.nickname || "Участник № " + r.account_id}</b>
-              <small>{r.nickname && "@" + r.nickname + " · "}{formatDate(r.created_at)}</small></div>
+          return <article className="org-row" data-selected={selected.includes(r.account_id)} key={r.account_id}>
+            <label className="org-select"><input type="checkbox" aria-label={"Выбрать " + r.email}
+              disabled={busy} checked={selected.includes(r.account_id)}
+              onChange={e => setSelected(e.target.checked ? [...selected, r.account_id] : selected.filter(id => id !== r.account_id))} />
+              <span><b>{r.full_name || r.nickname || "Участник № " + r.account_id}</b>
+              <small>{r.nickname && "@" + r.nickname + " · "}{formatDate(r.created_at)}</small></span></label>
             <div>{r.email}<small>{r.phone}</small></div>
             <div>{r.institution || "Учёба не указана"}<small>{[r.city, r.grade && r.grade + (r.edu_type === "college" ? " курс" : " класс")].filter(Boolean).join(" · ")}</small></div>
             <div className={"org-state " + state}>{states[state]}
               {state === "ready" && r.ctfd_status !== "created" && <small>Нет связи с игрой</small>}</div>
             <details><summary>Действия</summary>
               <fieldset disabled={busy}>
+                {state !== "deleting" && <>
                 <button onClick={() => setEditing(r.account_id)}>Изменить профиль</button>
                 {state === "review" && <button onClick={() => perform(prefix + "approve")}>Допустить</button>}
                 {state === "ready" && r.ctfd_status !== "created" && <button onClick={() => perform(prefix + "sync")}>Подключить к игре</button>}
                 {manual && <button onClick={() => reset(r)}>Сбросить пароль</button>}
                 <button onClick={() => block(r)}>{state === "blocked" ? "Разблокировать" : "Заблокировать"}</button>
+                </>}
+                <button className="org-remove" onClick={() => { setError(""); setTargets([r]); }}>
+                  {state === "deleting" ? "Завершить удаление" : "Удалить участника"}
+                </button>
               </fieldset>
             </details>
           </article>;
@@ -285,6 +371,7 @@ export default function Admin() {
         </nav>}
       </section>
     </div>
+    {!!targets.length && <DeleteDialog targets={targets} busy={busy} onCancel={() => setTargets([])} onDelete={remove} />}
     <dialog ref={modal} className="org-dialog" aria-label={temp ? "Временный пароль" : "Редактирование профиля"}
       onClose={event => { if (event.target === event.currentTarget) { setEditing(null); setTemp(null); } }}>
       <button className="btn secondary" onClick={() => modal.current?.close()}>Закрыть</button>

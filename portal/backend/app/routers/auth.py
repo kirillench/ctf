@@ -113,7 +113,7 @@ def login(data: LoginIn, request: Request, response: Response, db: Session = Dep
         rate_limit(failure_key, limit=5, window_seconds=900)
         raise api_error(401, "bad_credentials", "Неверный логин или пароль")
 
-    if account.status == AccountStatus.blocked:
+    if account.status != AccountStatus.active:
         raise api_error(403, "blocked", "Аккаунт заблокирован. Обратитесь к организаторам.")
 
     if account.must_change_password and account.temp_password_expires_at:

@@ -32,6 +32,7 @@ class Role(StrEnum):
 class AccountStatus(StrEnum):
     active = "active"
     blocked = "blocked"
+    deleting = "deleting"
 
 
 class ProfileStatus(StrEnum):
@@ -210,6 +211,7 @@ class EventSchedule(Base):
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
     start: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    tasks_visible: Mapped[bool] = mapped_column(Boolean, default=True)
     version: Mapped[int] = mapped_column(default=1)
     __mapper_args__ = {"version_id_col": version}
 

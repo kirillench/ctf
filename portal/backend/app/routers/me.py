@@ -10,6 +10,7 @@ from app.config import settings
 from app.db import get_db
 from app.models import (
     Account,
+    AccountStatus,
     Consent,
     CtfdStatus,
     EduType,
@@ -141,7 +142,9 @@ def update_profile(
 def save_profile(data: ProfileIn, request: Request, account: Account, db: Session,
                  editor: Account | None = None):
     staff_edit = editor is not None
-    account = db.scalar(select(Account).where(Account.id == account.id).with_for_update())
+    account = db.get(Account, account.id, with_for_update=True, populate_existing=True)
+    if not account or account.status == AccountStatus.deleting:
+        raise api_error(409, "deleting", "Профиль больше недоступен")
     p = account.participant
     if p is None:
         raise api_error(403, "not_participant", "Профиль есть только у участников")

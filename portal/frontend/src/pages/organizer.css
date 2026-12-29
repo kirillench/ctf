@@ -115,3 +115,33 @@ html:has(.org-dialog[open]) { overflow: hidden; }
   .org .org-metrics button:last-child { grid-column: 1/-1; display: flex; align-items: center; gap: 12px; min-height: 28px; }
   .org .org-metrics button:last-child strong { font: bold 16px Arial; margin: 0; }
 }
+
+.org-selection, .org-selection label, .org-select, .org-delete > div {
+  display: flex; align-items: center; gap: 12px;
+}
+.org-selection { flex-wrap: wrap; padding: 8px 0 14px; }
+.org-selection label, .org-select { cursor: pointer; min-height: 44px; }
+.org-select { align-items: flex-start; }
+.org-registry input[type=checkbox] {
+  flex: none; width: 20px; height: 20px; min-height: 20px; margin: 0;
+  padding: 0; accent-color: #b13139; cursor: pointer;
+}
+.org-selection .btn.danger { margin-left: auto; }
+.org-row[data-selected=true] { background: #482b31; box-shadow: -6px 0 #f47769; }
+.org-row fieldset .org-remove:not(.btn), .org-state.deleting, .org-pending { color: #ff998c; }
+.org-delete { max-width: 35rem; padding: clamp(18px,3vw,30px); }
+.org-delete ul {
+  padding: 10px 16px; max-height: 24dvh; overflow-y: auto;
+  background: #211b1e; border-radius: 6px; list-style: none;
+}
+.org-delete li { overflow-wrap: anywhere; padding: 4px 0; }
+.org-delete p { color: var(--org-muted); }
+.org-delete input[type=text] { margin-top: 8px; background: #211b1e; color: #fff3e8; }
+.org-delete > div { margin-top: 20px; flex-wrap: wrap; justify-content: flex-end; }
+.org .btn.danger { background: #b92b34; color: white; }
+.org .btn.danger:enabled:hover { background: #a01c27; }
+@media (max-width: 760px) {
+  .org-selection .btn.danger { width: 100%; }
+  .org-delete { max-width: none; }
+  .org-delete .btn { flex: 1 1 auto; }
+}

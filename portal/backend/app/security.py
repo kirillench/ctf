@@ -112,7 +112,7 @@ def current_account(request: Request, db: Session = Depends(get_db)) -> Account:
     account = _account_from_cookie(request, db)
     if account is None:
         raise api_error(401, "not_authenticated", "Войдите в систему")
-    if account.status == AccountStatus.blocked:
+    if account.status != AccountStatus.active:
         raise api_error(403, "blocked", "Аккаунт заблокирован", reason=account.blocked_reason)
     if account.must_change_password and request.url.path not in _ALLOWED_WITH_TEMP_PASSWORD:
         raise api_error(403, "must_change_password", "Смените временный пароль")

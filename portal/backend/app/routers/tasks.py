@@ -23,7 +23,7 @@ ATTEMPT_MESSAGES = {
 }
 
 
-def _participant_ready(account: Account, db: Session) -> Participant:
+def _participant_ready(account: Account, db: Session, *, scoreboard=False) -> Participant:
     """Допуск к заданиям: профиль заполнен и проверен, соревнование началось."""
     p = account.participant
     if p is None:
@@ -32,8 +32,10 @@ def _participant_ready(account: Account, db: Session) -> Participant:
         raise api_error(403, "profile_incomplete", "Заполните профиль, чтобы открыть задания")
     if p.profile_status == ProfileStatus.review:
         raise api_error(403, "profile_review", "Профиль на проверке у организаторов")
-    phase = competition.phase(db)
-    if phase == "before":
+    event = competition.info(db)
+    if not scoreboard and not event["tasks_visible"]:
+        raise api_error(403, "tasks_hidden", "Задания временно недоступны")
+    if event["phase"] == "before":
         raise api_error(403, "not_started", "Соревнование ещё не началось")
     return p
 
@@ -234,7 +236,7 @@ def unlock_hint(task_id: int, hint_id: int, request: Request,
 
 @router.get("/scoreboard")
 def scoreboard(request: Request, account: Account = Depends(current_account), db: Session = Depends(get_db)):
-    p = _participant_ready(account, db)
+    p = _participant_ready(account, db, scoreboard=True)
     book = scoring.standings(db)
-    return {"recent": scoring.recent(book),
+    return {"recent": scoring.recent(book) if competition.info(db)["tasks_visible"] else [],
             **{mode: scoring.board(book, mode, p.id) for mode in ("teams", "personal", "members")}}

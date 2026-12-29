@@ -2,13 +2,13 @@ import { useEffect, useState, type FormEvent } from "react";
 import { api, ApiError } from "../api";
 import "./teams.css";
 
-type Member = { nickname: string; captain: boolean; me: boolean };
-type Team = { name: string; invite: string | null; captain: boolean; members: Member[] };
+type Member = { participant_id: number; nickname: string; captain: boolean; me: boolean };
+type Team = { id: number; name: string; invite: string | null; captain: boolean; members: Member[] };
 const key = "cq-team-invite";
 const failure = (e: unknown) => e instanceof ApiError ? e.message : "Не удалось связаться с порталом";
 const tokenOf = (s:string) => s.trim().match(/(?:^|#join=)([\w-]{32})$/)?.[1] ?? "";
 
-export function TeamPanel({ ready, ended, onChange }: { ready: boolean; ended: boolean; onChange: () => void }) {
+export function TeamPanel({ ready, locked, onChange }: { ready: boolean; locked: boolean; onChange: () => void }) {
   const [team,setTeam] = useState<Team | null>();
   const [token,setToken] = useState(() => sessionStorage.getItem(key) || "");
   const [preview,setPreview] = useState<{name:string;size:number}>();
@@ -27,27 +27,39 @@ export function TeamPanel({ ready, ended, onChange }: { ready: boolean; ended: b
     api<Team | null>("/api/team").then(async data => {
       if (!active) return;
       setTeam(data);
-      if (token && !data && !ended) {
+      if (token && !data && !locked) {
         const invite = await api<{name:string;size:number}>("/api/team/preview",{method:"POST",body:{token}});
         if (active) setPreview(invite);
       }
     }).catch(e => { if (active) setError(failure(e)); });
     return () => {active=false;};
-  }, [ready,ended,token,version]);
+  }, [ready,locked,token,version]);
 
   function clearInvite() {
     sessionStorage.removeItem(key);
     setToken(""); setLink(""); setPreview(undefined);
   }
-  async function submit(action: "create" | "join" | "rotate") {
-    if (busy) return;
+  async function submit(action: "create" | "join" | "rotate" | "leave" | "kick", member?: Member) {
+    if (busy || locked) return;
     if (action === "rotate" && !confirm("Старая ссылка перестанет работать. Заменить её?")) return;
+    if (action === "leave" && team) {
+      const effect = team.members.length === 1 ? "Пустая команда будет удалена."
+        : team.captain ? "Капитаном станет тот, кто вступил раньше остальных. Ссылка изменится." : "";
+      if (!confirm("Выйти из команды «" + team.name + "»? " + effect + " Ваш аккаунт сохранится.")) return;
+    }
+    if (action === "kick" && (!member || !confirm("Исключить «" + member.nickname + "» из команды? Старая ссылка перестанет работать. Аккаунт участника сохранится."))) return;
+    const body = action === "create" ? {name} : action === "join" ? {token}
+      : action === "leave" ? {team_id: team?.id}
+      : action === "kick" ? {team_id: team?.id, participant_id: member?.participant_id} : {};
     setBusy(true);setError("");setNotice("");
     try {
-      const result = await api<Team>("/api/team" + (action === "create" ? "" : "/" + action),
-        {method:"POST",body:action === "create" ? {name} : action === "join" ? {token} : {}});
-      setTeam(result); clearInvite(); onChange();
-      setNotice(action === "rotate" ? "Ссылка заменена." : action === "join" ? "Вы вступили в команду." : "Команда создана.");
+      const result = await api<Team | null>("/api/team" + (action === "create" ? "" : "/" + action),
+        {method:"POST",body});
+      setTeam(result); setName(""); clearInvite(); onChange();
+      setNotice({
+        create: "Команда создана.", join: "Вы вступили в команду.", rotate: "Ссылка заменена.",
+        leave: "Вы вышли из команды.", kick: "Участник исключён. Пригласительная ссылка обновлена.",
+      }[action]);
     } catch (e) {setError(failure(e));}
     finally {setBusy(false);}
   }
@@ -58,23 +70,31 @@ export function TeamPanel({ ready, ended, onChange }: { ready: boolean; ended: b
   if (!ready && !token) return null;
   return <section className="crew" id="team">
     <div className="crew-heading"><h2>{team?.name || "Моя команда"}</h2>
-      {ready && <button className="linkbtn" disabled={busy} onClick={() => setVersion(v=>v+1)}>Обновить</button>}</div>
-    {!ready ? <p>Приглашение сохранено. Вы сможете принять его после заполнения и допуска профиля.</p>
+      {ready && <button className="linkbtn" disabled={busy} onClick={() => {setVersion(v=>v+1);setNotice("");onChange();}}>Обновить</button>}</div>
+    {!ready ? <p>{locked ? "Приём в команды закрыт." : "Приглашение сохранено. Вы сможете принять его после заполнения и допуска профиля."}</p>
     : team ? <div className="crew-grid">
       <div><p>Состав · {team.members.length} из 5</p>
-        <ol>{team.members.map(m => <li key={m.nickname}><b>{m.nickname}</b>{m.me && " · вы"}{m.captain && <span>Капитан</span>}</li>)}</ol>
+        <ol>{team.members.map(m => <li key={m.participant_id}>
+          <div><b>{m.nickname}</b>{m.me && " · вы"}</div>
+          {m.captain && <span>Капитан</span>}
+          {!locked && team.captain && !m.me && !m.captain &&
+            <button className="linkbtn" disabled={busy} aria-label={"Исключить " + m.nickname}
+              onClick={() => submit("kick", m)}>Исключить</button>}
+        </li>)}</ol>
+        {!locked && <button className="btn secondary" disabled={busy} onClick={()=>submit("leave")}>Выйти из команды</button>}
       </div>
       <div>
         {token && <p>Вы уже в команде. <button className="linkbtn" onClick={clearInvite}>Закрыть приглашение</button></p>}
-        {url && !ended && team.members.length < 5 ? <>
+        {url && !locked && team.members.length < 5 ? <>
           <label>Пригласительная ссылка<input aria-label="Пригласительная ссылка" readOnly value={url} onFocus={e=>e.target.select()} /></label>
           <div className="crew-actions"><button className="btn" onClick={share}>Скопировать</button>
             <button disabled={busy} className="linkbtn" onClick={()=>submit("rotate")}>Заменить ссылку</button></div>
-        </> : <p>{team.members.length === 5 ? "Команда в полном составе." : ended ? "Олимпиада завершена." : "Ссылку для новых участников выдаёт капитан."}</p>}
+        </> : <p>{locked ? "Состав команды зафиксирован." : team.members.length === 5 ? "Команда в полном составе." : "Ссылку для новых участников выдаёт капитан."}</p>}
+        {!locked && <p>Состав можно менять до назначенного старта. Если старт не задан, изменения доступны до финиша.</p>}
         <p>Каждое задание засчитывается один раз. Баллы получает автор первого верного ответа в команде.</p>
       </div>
-    </div> : team === undefined ? !error && <p>Загружаем состав…</p> : ended ? <p>Олимпиада завершена.</p> : <>
-      <p>Можно играть одному или в составе до пяти человек. После вступления сменить команду самостоятельно нельзя.</p>
+    </div> : team === undefined ? !error && <p>Загружаем состав…</p> : locked ? <p>Приём в команды закрыт. Обратитесь к организатору.</p> : <>
+      <p>Можно играть одному или в составе до пяти человек. Сменить команду можно до назначенного старта.</p>
       {token ? <div>
         {preview && <p>Вас приглашают в команду <b>«{preview.name}»</b> · {preview.size} из 5</p>}
         <div className="crew-actions">

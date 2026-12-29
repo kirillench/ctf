@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, ApiError, type TaskSummary } from "../api";
 import { Alert, Spinner } from "../components/ui";
+import { useSession } from "../session";
 import "./files.css";
 
 const plural = new Intl.PluralRules("ru");
@@ -13,6 +14,7 @@ function points(value: number) {
 const filters = { all: "Все", unsolved: "Нерешённые", solved: "Решённые" };
 
 export default function Tasks() {
+  const { me } = useSession();
   const [tasks, setTasks] = useState<TaskSummary[] | null>(null);
   const [error, setError] = useState("");
   const [hasTeam,setHasTeam] = useState(false);
@@ -61,7 +63,8 @@ export default function Tasks() {
       </div>
     </header>
     <div className="file-shelves">
-      {!hasTeam && <p>Для сдачи ответов <Link to="/cabinet">создайте команду или примите приглашение</Link>.</p>}
+      {!hasTeam && <p>{me?.competition.teams_locked ? "Составы зафиксированы. Для участия обратитесь к организатору."
+        : <>Для сдачи ответов <Link to="/cabinet">создайте команду или примите приглашение</Link>.</>}</p>}
       <p>Цена снижается для всех до 50% к десятой команде. Первые три команды получают бонусы {rates.join("% · ")}% от стартовой цены.</p>
       <div className="file-tools">
         <div role="group" aria-label="Статус задания">

@@ -248,7 +248,8 @@ fieldset, .row > *, .flag-form > input { min-width: 0; }
     z-index: 10;
     inset: auto 0 0;
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
     gap: 0;
     padding: .25rem max(.3rem, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(.3rem, env(safe-area-inset-left));
     background: var(--night);

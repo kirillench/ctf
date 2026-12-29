@@ -19,6 +19,7 @@ function ScheduleEditor() {
   const [event, setEvent] = useState<Schedule>();
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
+  const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
@@ -26,29 +27,31 @@ function ScheduleEditor() {
     setEvent(data);
     setStart(moscowInput(data.start));
     setEnd(moscowInput(data.end));
+    setVisible(data.tasks_visible);
   }
   useEffect(() => {
     api<Schedule>("/api/competition").then(accept).catch(e => setError(errorText(e)));
   }, []);
 
-  const changed = event && (start !== moscowInput(event.start) || end !== moscowInput(event.end));
+  const changed = event && (start !== moscowInput(event.start) || end !== moscowInput(event.end) || visible !== event.tasks_visible);
   const invalid = !!start && !!end && start >= end;
   async function save(e: FormEvent) {
     e.preventDefault();
     if (!event || !changed || busy || invalid) return;
     const iso = (value: string) => value ? value + ":00+03:00" : null;
-    const from = iso(start);
-    const until = iso(end);
+    const from = start === moscowInput(event.start) ? event.start : iso(start);
+    const until = end === moscowInput(event.end) ? event.end : iso(end);
     const warning = until && Date.parse(until) <= Date.now() ? "Приём флагов сразу закроется."
       : from && Date.parse(from) > Date.now() ? "До старта задания и рейтинг будут недоступны."
-      : "Допущенные участники смогут отправлять флаги сразу.";
+      : visible ? "Допущенные участники смогут отправлять флаги сразу." : "Отправка флагов будет закрыта.";
     if (!confirm(["Изменить расписание для всех участников?", from ? "Старт " + stamp(from) : "Без ограничения по старту",
-      until ? "Финиш " + stamp(until) : "Без ограничения по финишу", warning].join("\n"))) return;
+      until ? "Финиш " + stamp(until) : "Без ограничения по финишу",
+      visible ? "Раздел заданий включён." : "Задания скрыты.", warning].join("\n"))) return;
     setBusy(true);
     setError("");
     setSaved(false);
     try {
-      accept(await api<Schedule>("/api/admin/schedule", { method: "PUT", body: { start: from, end: until, version: event.version } }));
+      accept(await api<Schedule>("/api/admin/schedule", { method: "PUT", body: { start: from, end: until, tasks_visible: visible, version: event.version } }));
       setSaved(true);
     } catch (e) { setError(errorText(e)); }
     finally { setBusy(false); }
@@ -63,7 +66,10 @@ function ScheduleEditor() {
         <label>Финиш · МСК<input type="datetime-local" value={end} min="2000-01-01T00:00" max="2099-12-31T23:59"
           onChange={e => setEnd(e.target.value)} disabled={busy} /></label>
       </div>
-      <p>До старта закрыты задания и рейтинг. С момента старта заполненные профили может менять только организатор. После финиша нельзя отправлять флаги и открывать подсказки.</p>
+      <label className="event-visibility"><input type="checkbox" checked={visible} disabled={busy}
+        onChange={e => setVisible(e.target.checked)} /> Показывать задания участникам</label>
+      <p>Скрытые задания недоступны даже по прямой ссылке. Решения сохраняются. До старта закрыты задания и рейтинг.</p>
+      <p>Составы команд фиксируются в момент старта. Если старт не задан, их можно менять до финиша. Время финиша задаёт обратный отсчёт.</p>
       {invalid && <p role="alert">Финиш должен быть позже старта.</p>}
       <div className="event-actions">
         <button className="btn" disabled={!changed || busy || invalid}>Сохранить расписание</button>
@@ -176,7 +182,8 @@ export function Bulletins() {
         setItems(feed.items);
         setFailed(false);
         const event = feed.competition;
-        if (event.phase !== current?.phase || event.start !== current?.start || event.end !== current?.end) await refresh();
+        if (event.phase !== current?.phase || event.start !== current?.start || event.end !== current?.end
+            || event.tasks_visible !== current?.tasks_visible) await refresh();
       } catch { if (active) setFailed(true); }
       finally { loading = false; }
     }
@@ -184,7 +191,7 @@ export function Bulletins() {
     const timer = setInterval(read, 60000);
     document.addEventListener("visibilitychange", read);
     return () => { active = false; clearInterval(timer); document.removeEventListener("visibilitychange", read); };
-  }, [current?.phase, current?.start, current?.end, refresh]);
+  }, [current?.phase, current?.start, current?.end, current?.tasks_visible, refresh]);
 
   if (!items.length && !failed) return null;
   return <section className="bulletins">

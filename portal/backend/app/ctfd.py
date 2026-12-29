@@ -49,9 +49,12 @@ def stream_file(path: str, token: str):
 def ensure_ctfd_user(db: Session, participant: Participant) -> int:
     """Возвращает id участника в CTFd, создавая аккаунт при необходимости."""
     # Все запросы одного участника сериализуются до создания связи и вызова CTFd.
-    db.execute(select(Participant.id).where(Participant.id == participant.id).with_for_update())
+    if db.scalar(select(Participant.id).where(Participant.id == participant.id).with_for_update()) is None:
+        raise api_error(404, "not_found", "Участник не найден")
     db.refresh(participant)
     db.refresh(participant.account)
+    if participant.account.status == AccountStatus.deleting:
+        raise api_error(409, "deleting", "Идёт удаление участника")
     link = participant.ctfd
     if link is None:
         link = CtfdLink(participant_id=participant.id)

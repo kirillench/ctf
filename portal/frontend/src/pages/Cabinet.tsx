@@ -13,35 +13,43 @@ const date = new Intl.DateTimeFormat("ru-RU", {
 function Countdown({ event }: { event: Competition }) {
   const { refresh, receivedAt } = useSession();
   const [now, setNow] = useState(Date.now);
-  const target = event.phase === "before" ? event.start : event.end;
+  const registration = !event.tasks_visible && !event.end && !event.start;
+  const target = registration ? event.registration_end : event.end ?? (event.phase === "before" ? event.start : null);
   const deadline = target ? receivedAt + Date.parse(target) - Date.parse(event.server_time) : 0;
+  const start = event.phase === "before" && event.start
+    ? receivedAt + Date.parse(event.start) - Date.parse(event.server_time) : 0;
   const left = Math.max(0, Math.ceil((deadline - now) / 1000));
   const expired = left === 0;
+  const resync = !registration && (expired || (!!start && now >= start));
   useEffect(() => {
-    if (!deadline || event.phase === "after") return;
-    if (expired) {
+    if (!deadline || expired || event.phase === "after") return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [deadline, expired, event.phase]);
+  useEffect(() => {
+    if (deadline && event.phase !== "after" && resync) {
       // Only the server can advance the competition phase.
       const sync = () => refresh().catch(() => undefined);
       const first = setTimeout(sync, 500);
       const retry = setInterval(sync, 15000);
       return () => { clearTimeout(first); clearInterval(retry); };
     }
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [deadline, expired, event.phase, refresh]);
+  }, [deadline, resync, event.phase, refresh]);
 
   if (event.phase === "after") return <p>Олимпиада завершена. Приём флагов закрыт.</p>;
   if (!target || !deadline) return null;
+  if (registration && expired) return <p role="status">Регистрация завершена.</p>;
   if (expired) return <p role="status">Уточняем статус олимпиады…</p>;
   const units = [Math.floor(left / 86400), Math.floor(left / 3600) % 24, Math.floor(left / 60) % 60, left % 60];
   return <div className="mission-time">
-    {event.phase === "before" ? "До старта" : "До финиша"}
+    {registration ? "До окончания регистрации" : event.end ? "До окончания соревнований" : "До старта"}
     <div role="timer">
       {units.map((value, i) => <div key={i}>
         <strong>{String(value).padStart(2, "0")}</strong>
         <span>{["дни", "часы", "минуты", "секунды"][i]}</span>
       </div>)}
     </div>
+    {registration && <span>Регистрация по 12 февраля 2027 года включительно · МСК</span>}
   </div>;
 }
 
@@ -49,7 +57,7 @@ type Ranking = { place: number; score: number; me: boolean }[];
 type Board = { personal: Ranking; teams: Ranking; members: Ranking;
   recent: {task:number;name:string;solver:string;place:number;bonus:number}[] };
 
-function Results() {
+function Results({ visible }: { visible: boolean }) {
   const [board, setBoard] = useState<Board | null>();
   const [tasks, setTasks] = useState<TaskSummary[] | null>();
   const [loading, setLoading] = useState(true);
@@ -58,7 +66,7 @@ function Results() {
     let active = true;
     async function load() {
       // Both endpoints can provision the same participant on first access.
-      const list = await api<{ tasks: TaskSummary[] }>("/api/tasks").catch(() => null);
+      const list = visible ? await api<{ tasks: TaskSummary[] }>("/api/tasks").catch(() => null) : null;
       if (!active) return;
       setTasks(list?.tasks ?? null);
       const data = await api<Board>("/api/scoreboard").catch(() => null);
@@ -68,7 +76,7 @@ function Results() {
     }
     load();
     return () => { active = false; };
-  }, [attempt]);
+  }, [attempt, visible]);
   const mine = board?.personal.find(row => row.me);
   const team = board?.teams.find(row => row.me);
   const medals = tasks?.flatMap(t => (t.podium || []).filter(m=>m.mine).map(m=>({...m,task:t.name})));
@@ -77,14 +85,14 @@ function Results() {
     <dl className="result-strip" aria-busy={loading}>
       <div><dt>Место команды</dt><dd>{team?.place ?? "—"}</dd></div>
       <div><dt>Личные баллы</dt><dd>{mine?.score ?? "—"}</dd></div>
-      <div><dt>Решено</dt><dd>{tasks ? <>{solved}<small> / {tasks.length}</small></> : "—"}</dd></div>
+      {visible && <div><dt>Решено</dt><dd>{tasks ? <>{solved}<small> / {tasks.length}</small></> : "—"}</dd></div>}
     </dl>
     {team && <p>Команда · {team.score} баллов. Ваше место в личном зачёте · {mine?.place}.</p>}
     {board?.recent?.[0] && <p role="status">Последняя награда · {["First","Second","Third"][board.recent[0].place-1]} Blood
       {" · "}{board.recent[0].name} · дело № {board.recent[0].task} · +{board.recent[0].bonus}</p>}
     {medals?.map(m=><p className="crew-award" key={m.task}>{["First","Second","Third"][m.place-1]} Blood · {m.task} · {m.solver} +{m.bonus}</p>)}
-    {board && !mine && <p>Создайте команду или примите приглашение для участия в зачёте.</p>}
-    {(tasks === null || board === null) && <p role="status">Часть данных недоступна.</p>}
+    {board && !mine && <p>В командном зачёте участвуют только игроки в составе команды.</p>}
+    {((visible && tasks === null) || board === null) && <p role="status">Часть данных недоступна.</p>}
     <div className="case-links">
       <Link to="/scoreboard">Рейтинги</Link>
       <button disabled={loading} onClick={() => { setLoading(true); setAttempt(n => n + 1); }}>
@@ -112,7 +120,7 @@ export default function Cabinet() {
   const showResults = ready && c.phase !== "before" && p?.edu_type;
   const group = p?.edu_type ? (school ? "Школьники" : "Студенты колледжей") : "После заполнения профиля";
   const action = incomplete ? ["/profile", "Заполнить профиль"]
-    : !showResults ? ["/profile", "Открыть профиль"]
+    : !showResults || !c.tasks_visible ? ["/profile", "Открыть профиль"]
     : c.phase === "after" ? ["/scoreboard", "Итоговый рейтинг"] : ["/tasks", "К заданиям"];
   return <>
     <section className={"cabinet-hero case-hero" + (justRegistered ? " cabinet-welcome" : "")}>
@@ -124,13 +132,13 @@ export default function Cabinet() {
         <h1>{name || "Личный кабинет"}</h1>
         {p?.nickname && <p className="callsign">@{p.nickname}</p>}
         <Countdown event={c} />
-        {incomplete && <p>Заполните профиль для допуска к заданиям.</p>}
+        {incomplete && <p>Заполните профиль для участия в олимпиаде.</p>}
         {status === "review" && <p>Организаторы проверяют ваш профиль.</p>}
         <Link className="btn" to={action[0]}>{action[1]} <span aria-hidden="true">→</span></Link>
       </div>
     </section>
     <Bulletins />
-    <TeamPanel ready={ready} ended={c.phase === "after"} onChange={()=>setRoster(n=>n+1)} />
+    <TeamPanel ready={ready} locked={c.teams_locked} onChange={()=>setRoster(n=>n+1)} />
     <div className="case-columns">
       <section>
         <h2>Профиль участника</h2>
@@ -161,9 +169,9 @@ export default function Cabinet() {
           {c.start && <div><dt>Старт</dt><dd>{date.format(new Date(c.start))} МСК</dd></div>}
           {c.end && <div><dt>Финиш</dt><dd>{date.format(new Date(c.end))} МСК</dd></div>}
         </dl>
-        {showResults ? <Results key={c.phase + roster} /> : <>
-          <p>{c.phase === "before" ? "Задания и рейтинги откроются после старта." : "Рейтинги доступны после допуска."}</p>
-          <div className="case-links"><a href="/#about">Об олимпиаде</a><a href="/#tasks">Категории задач</a></div>
+        {showResults ? <Results key={c.phase + roster + String(c.tasks_visible)} visible={c.tasks_visible} /> : <>
+          <p>{c.phase === "before" ? "Рейтинги откроются после старта." : "Рейтинги доступны после допуска."}</p>
+          <div className="case-links"><a href="/#about">Об олимпиаде</a>{c.tasks_visible && <a href="/#tasks">Категории задач</a>}</div>
         </>}
       </section>
     </div>

@@ -1,10 +1,64 @@
 const menu = document.querySelector('.menu');
 menu.onclick = () => menu.setAttribute('aria-expanded', document.querySelector('nav').classList.toggle('open'));
+function closeMenu() {
+  menu.setAttribute('aria-expanded', 'false');
+  document.querySelector('nav').classList.remove('open');
+}
+document.querySelector('nav').addEventListener('click', event => {
+  if (event.target.closest('a')) closeMenu();
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && menu.getAttribute('aria-expanded') === 'true') {
+    closeMenu();
+    menu.focus();
+  }
+});
+for (const card of document.querySelectorAll('#tasks details.module')) {
+  const summary = card.querySelector('summary');
+  let mouseInside = false;
+  let openedByHover = false;
+
+  function closeHoverPreview() {
+    if (openedByHover && !mouseInside) {
+      card.open = false;
+      openedByHover = false;
+    }
+  }
+
+  card.addEventListener('pointerenter', event => {
+    if (event.pointerType !== 'mouse') return;
+    mouseInside = true;
+    if (!card.open) {
+      card.open = true;
+      openedByHover = true;
+    }
+  });
+  card.addEventListener('pointerleave', event => {
+    if (event.pointerType !== 'mouse') return;
+    mouseInside = false;
+    if (!card.contains(document.activeElement)) closeHoverPreview();
+  });
+  card.addEventListener('focusout', event => {
+    if (!card.contains(event.relatedTarget)) closeHoverPreview();
+  });
+  summary.addEventListener('click', event => {
+    if (event.pointerType === 'mouse' && openedByHover) {
+      event.preventDefault();
+    } else {
+      openedByHover = false;
+    }
+  });
+}
+
+const competition = fetch('/api/competition', { cache: 'no-store' })
+  .then(response => response.ok ? response.json() : null)
+  .then(event => event && { ...event, receivedAt: Date.now() })
+  .catch(() => null);
 const apply = document.querySelector('#apply');
 if (apply) {
-  const deadline = Date.parse('2027-02-13T00:00:00+03:00');
+  let deadline = Date.parse('2027-02-13T00:00:00+03:00');
   function updateTimer() {
-    const seconds = Math.max(0, Math.floor((deadline - Date.now()) / 1000));
+    const seconds = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
     const values = [Math.floor(seconds / 86400), Math.floor(seconds / 3600) % 24, Math.floor(seconds / 60) % 60, seconds % 60];
     document.querySelectorAll('.clock b').forEach((cell, i) => cell.textContent = String(values[i]).padStart(2, '0'));
     if (Date.now() >= deadline) {
@@ -14,8 +68,13 @@ if (apply) {
       document.querySelectorAll('a[href="/register"]').forEach(link => link.href = '#register');
     }
   }
-  updateTimer();
-  setInterval(updateTimer, 1000);
+  competition.then(event => {
+    if (event?.registration_end && event.server_time) {
+      deadline = event.receivedAt + Date.parse(event.registration_end) - Date.parse(event.server_time);
+    }
+    updateTimer();
+    setInterval(updateTimer, 1000);
+  });
 }
 
 const frames = Array.from(document.querySelectorAll('.frame'));
@@ -85,3 +144,28 @@ screenArea.addEventListener('touchend', e => {
   start = null;
 }, {passive:true});
 showSection(selectedIndex(), false);
+
+const eventStart = document.querySelector('#event-start');
+if (eventStart) {
+  const formatEvent = new Intl.DateTimeFormat('ru-RU', {
+    timeZone: 'Europe/Moscow', day: '2-digit', month: '2-digit', year: 'numeric',
+    hour: '2-digit', minute: '2-digit'
+  });
+  competition
+    .then(event => {
+      if (!event) return;
+      if (event.start) {
+        eventStart.dateTime = event.start;
+        eventStart.textContent = formatEvent.format(new Date(event.start)) + ' МСК';
+      }
+      if (event.end) {
+        const finish = document.createElement('div');
+        const label = document.createElement('dt');
+        const value = document.createElement('dd');
+        label.textContent = 'Финиш олимпиады';
+        value.textContent = formatEvent.format(new Date(event.end)) + ' МСК';
+        finish.append(label, value);
+        document.querySelector('#about dl')?.append(finish);
+      }
+    }).catch(() => {});
+}

@@ -43,6 +43,9 @@ export type Competition = {
   start: string | null;
   end: string | null;
   profile_locked: boolean;
+  teams_locked: boolean;
+  tasks_visible: boolean;
+  registration_end: string;
   server_time: string;
 };
 

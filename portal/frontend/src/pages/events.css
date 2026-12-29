@@ -8,6 +8,8 @@
 .event-editor { background: #31262a; border: 1px solid #644c48; border-radius: 9px; padding: clamp(16px,2.4vw,36px); margin-bottom: 24px; }
 .event-editor p { color: #e6d5ca; max-width: 75ch; }
 .event-editor label { display: block; font-weight: bold; margin-top: 16px; }
+.event-editor .event-visibility { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; }
+.event-editor .event-visibility input { width: 21px; min-height: 21px; height: 21px; margin: 0; accent-color: #b13139; }
 .event-editor :is(input,textarea), .event-editor input[type=text] {
   display: block; width: 100%; min-width: 0; max-width: 100%; margin-top: 6px; padding: 12px;
   min-height: 48px; border: 1px solid #87685e; border-radius: 8px;

@@ -7,11 +7,11 @@ from fastapi.responses import Response
 from datetime import timedelta, timezone
 
 from fastapi import APIRouter, Depends, Request, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field, StrictInt
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, joinedload
 
-from app import ctfd, scoring, server_status
+from app import ctfd, deletion, scoring, server_status
 from app.db import get_db
 from app.models import (
     Account,
@@ -37,6 +37,32 @@ from app.routers.me import ProfileIn, profile_view, save_profile
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
 
+def _editable_account(db: Session, account_id: int) -> Account:
+    account = db.get(Account, account_id, with_for_update=True, populate_existing=True)
+    if account is None or account.role != Role.participant:
+        raise api_error(404, "not_found", "Участник не найден")
+    if account.status == AccountStatus.deleting:
+        raise api_error(409, "deleting", "Сначала завершите удаление участника")
+    return account
+
+
+class DeleteParticipants(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    account_ids: list[StrictInt] = Field(min_length=1, max_length=25)
+    confirm_count: StrictInt
+
+
+@router.post("/participants/delete")
+def delete_participants(data: DeleteParticipants, request: Request,
+                        org: Account = Depends(require_organizer), db: Session = Depends(get_db)):
+    ids = data.account_ids
+    if (data.confirm_count != len(ids) or len(set(ids)) != len(ids)
+            or any(i < 1 or i > 2147483647 for i in ids)):
+        raise api_error(422, "selection", "Проверьте список и количество участников")
+    deletion.remove(db, org, request, sorted(ids))
+    return {"deleted": len(ids)}
+
+
 @router.get("/accounts/{account_id}/profile")
 def get_profile(account_id: int, request: Request,
                 org: Account = Depends(require_organizer), db: Session = Depends(get_db)):
@@ -60,8 +86,8 @@ def edit_profile(account_id: int, data: ProfileIn, request: Request,
 @router.post("/accounts/{account_id}/sync")
 def sync_account(account_id: int, request: Request,
                  org: Account = Depends(require_organizer), db: Session = Depends(get_db)):
-    a = db.get(Account, account_id)
-    if a is None or a.participant is None:
+    a = _editable_account(db, account_id)
+    if a.participant is None:
         raise api_error(404, "not_found", "Участник не найден")
     if a.participant.profile_status != ProfileStatus.ready:
         raise api_error(409, "profile_not_ready", "Сначала заполните и допустите профиль")
@@ -120,7 +146,7 @@ def overview(org: Account = Depends(require_organizer), db: Session = Depends(ge
         if region:
             regions[region] += 1
         groups[group or "unknown"] += 1
-        states["blocked" if status == AccountStatus.blocked else profile or "incomplete"] += 1
+        states[status if status != AccountStatus.active else profile or "incomplete"] += 1
     pending = db.scalar(select(func.count()).select_from(PasswordResetRequest).where(
         PasswordResetRequest.status == "new"))
     return {"total": sum(states.values()), "groups": groups, "states": states,
@@ -166,8 +192,8 @@ def participants(request: Request, q: str = "", status: str = "",
         stmt = stmt.where(or_(*(column.ilike(like, escape="!") for column in (
             Account.email, Participant.last_name, Participant.first_name, Participant.middle_name,
             Participant.nickname, Participant.phone, Participant.institution, Participant.city, Participant.region))))
-    if status == "blocked":
-        stmt = stmt.where(Account.status == AccountStatus.blocked)
+    if status in (AccountStatus.blocked, AccountStatus.deleting):
+        stmt = stmt.where(Account.status == status)
     elif status:
         stmt = stmt.where(Account.status == AccountStatus.active,
                           func.coalesce(Participant.profile_status, "incomplete") == status)
@@ -193,9 +219,7 @@ class BlockIn(BaseModel):
 @router.post("/accounts/{account_id}/block")
 def block(account_id: int, data: BlockIn, request: Request,
           org: Account = Depends(require_organizer), db: Session = Depends(get_db)):
-    a = db.scalar(select(Account).where(Account.id == account_id).with_for_update())
-    if a is None or a.role != Role.participant:
-        raise api_error(404, "not_found", "Участник не найден")
+    a = _editable_account(db, account_id)
     a.status = AccountStatus.blocked if data.blocked else AccountStatus.active
     a.blocked_reason = data.reason.strip()[:500] or None if data.blocked else None
     if data.blocked:
@@ -217,8 +241,8 @@ def block(account_id: int, data: BlockIn, request: Request,
 def approve(account_id: int, request: Request,
             org: Account = Depends(require_organizer), db: Session = Depends(get_db)):
     """Допуск к заданиям, если включена ручная проверка профилей."""
-    a = db.get(Account, account_id)
-    if a is None or a.participant is None:
+    a = _editable_account(db, account_id)
+    if a.participant is None:
         raise api_error(404, "not_found", "Участник не найден")
     if a.participant.profile_status != ProfileStatus.review:
         raise api_error(409, "not_in_review", "Профиль не ожидает проверки")
@@ -263,9 +287,7 @@ class ResetIn(BaseModel):
 @router.post("/accounts/{account_id}/reset-password")
 def reset_password(account_id: int, data: ResetIn, request: Request,
                    org: Account = Depends(require_organizer), db: Session = Depends(get_db)):
-    a = db.get(Account, account_id)
-    if a is None or a.role != Role.participant:
-        raise api_error(404, "not_found", "Участник не найден")
+    a = _editable_account(db, account_id)
     temp = generate_temp_password()
     a.password_hash = hash_password(temp)
     a.must_change_password = True

@@ -62,10 +62,10 @@ function Header() {
         {me && !me.must_change_password && (
           <nav className={isStaff ? "nav" : "nav participant-nav"} aria-label="Разделы платформы">
             {!isStaff && <NavLink to="/cabinet"><SectionIcon name="cabinet" />Кабинет</NavLink>}
-            {!isStaff && ready && <NavLink to="/tasks"><SectionIcon name="tasks" />Задания</NavLink>}
+            {!isStaff && ready && me.competition.tasks_visible && <NavLink to="/tasks"><SectionIcon name="tasks" />Задания</NavLink>}
             {!isStaff && ready && <NavLink to="/scoreboard"><SectionIcon name="scoreboard" />Рейтинг</NavLink>}
             {!isStaff && !ready && <>
-              <span className="mobile-unavailable" aria-disabled="true"><SectionIcon name="tasks" />Задания</span>
+              {me.competition.tasks_visible && <span className="mobile-unavailable" aria-disabled="true"><SectionIcon name="tasks" />Задания</span>}
               <span className="mobile-unavailable" aria-disabled="true"><SectionIcon name="scoreboard" />Рейтинг</span>
             </>}
             {!isStaff && <NavLink to="/profile"><SectionIcon name="profile" />Профиль</NavLink>}
@@ -110,12 +110,13 @@ function Header() {
 }
 
 /** Пускает только вошедших; с временным паролем — сразу на смену пароля. */
-function Private({ children, staff }: { children: ReactNode; staff?: boolean }) {
+function Private({ children, staff, tasks }: { children: ReactNode; staff?: boolean; tasks?: boolean }) {
   const { me, loading } = useSession();
   if (loading) return <Spinner />;
   if (!me) return <Navigate to="/login" replace />;
   if (me.must_change_password) return <Navigate to="/password" replace />;
   if (staff && me.role === "participant") return <Navigate to="/cabinet" replace />;
+  if (tasks && !me.competition.tasks_visible) return <Navigate to="/cabinet" replace />;
   return <>{children}</>;
 }
 
@@ -147,8 +148,8 @@ function Portal() {
             <Route path="/password" element={<ChangePassword />} />
             <Route path="/cabinet" element={<Private><Cabinet /></Private>} />
             <Route path="/profile" element={<Private><ProfilePage /></Private>} />
-            <Route path="/tasks" element={<Private><Tasks /></Private>} />
-            <Route path="/tasks/:id" element={<Private><Task /></Private>} />
+            <Route path="/tasks" element={<Private tasks><Tasks /></Private>} />
+            <Route path="/tasks/:id" element={<Private tasks><Task /></Private>} />
             <Route path="/scoreboard" element={<Private><Scoreboard /></Private>} />
             <Route path="/admin" element={<Private staff><Admin /></Private>} />
             <Route path="*" element={<p>Страница не найдена. <NavLink to="/">На главную</NavLink></p>} />

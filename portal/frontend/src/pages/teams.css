@@ -7,8 +7,11 @@
 .crew-grid input { display:block; font:16px/1.5 Arial; color:#fff3e8; background:#211b1e; padding:12px; margin:8px 0 16px; border:1px solid #97736d; border-radius:6px; width:100%; min-width:0; }
 .crew-grid label { display:block; font-weight:bold; }
 .crew-grid ol { margin:0; padding:0; list-style:none; }
-.crew-grid li { border-top:1px solid #634e49; padding:12px 0; overflow-wrap:anywhere; }
-.crew-grid li span { float:right; color:#ffb5a4; }
+.crew-grid li { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:52px; border-top:1px solid #634e49; padding:4px 0; overflow-wrap:anywhere; }
+.crew-grid li span { color:#ffb5a4; }
+.crew-grid li button { flex-shrink:0; }
+.crew-grid ol + .btn { margin-top:16px; }
+.crew button:disabled { opacity:.6; cursor:default; }
 .crew .linkbtn { color:#ffb4a9; min-height:44px; }
 .crew .btn { min-height:48px; font-size:16px; max-width:100%; }
 .crew [role="alert"] { color:#ffa999; }

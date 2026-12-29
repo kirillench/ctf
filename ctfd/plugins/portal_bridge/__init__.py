@@ -19,7 +19,8 @@ from flask import Blueprint, Response, jsonify, redirect, request, session
 from werkzeug.exceptions import HTTPException
 
 from CTFd.models import Admins, Brackets, Challenges, Users, db
-from CTFd.cache import clear_standings, clear_user_session
+from CTFd.cache import clear_challenges, clear_standings, clear_user_session
+from sqlalchemy import or_, text
 from sqlalchemy.exc import IntegrityError
 from CTFd.plugins import bypass_csrf_protection
 from CTFd.utils import get_config, markdown, set_config
@@ -96,6 +97,76 @@ def _bracket_id(key):
         return None
     bracket = Brackets.query.filter_by(name=name, type="users").first()
     return bracket.id if bracket else None
+
+
+def _lock_email(email):
+    # Создание игрока могло ещё выполняться после таймаута у портала.
+    db.session.execute(text("SELECT pg_advisory_xact_lock(hashtext(:email))"), {"email": email})
+
+
+def _delete_players():
+    from CTFd.models import Notifications, Solves
+    from CTFd.plugins.dynamic_challenges import DynamicChallenge
+    from CTFd.plugins.dynamic_challenges.decay import DECAY_FUNCTIONS, logarithmic
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or type(data.get("check")) is not bool:
+        return _error(400, "bad_selection")
+    players = data.get("players")
+    if not isinstance(players, list) or not 1 <= len(players) <= 25:
+        return _error(400, "bad_selection")
+    expected, ids = {}, set()
+    for pair in players:
+        if not isinstance(pair, dict) or set(pair) != {"participant_id", "user_id"}:
+            return _error(400, "bad_selection")
+        pid, uid = pair["participant_id"], pair["user_id"]
+        if type(pid) is not int or not 0 < pid <= 2147483647:
+            return _error(400, "bad_selection")
+        email = f"p{pid}@participants.local"
+        if email in expected:
+            return _error(400, "bad_selection")
+        if uid is not None:
+            if type(uid) is not int or not 0 < uid <= 2147483647 or uid in ids:
+                return _error(400, "bad_selection")
+            ids.add(uid)
+        expected[email] = uid
+    for email in sorted(expected):
+        _lock_email(email)
+    # Проверяем весь пакет по ОБОИМ ключам. Если один из них принадлежит
+    # другому пользователю или администратору, ничего не удаляем.
+    rows = db.session.query(Users.id, Users.type, Users.email).filter(
+        or_(Users.id.in_(ids), Users.email.in_(list(expected)))
+    ).order_by(Users.id).with_for_update().all()
+    for uid, role, email in rows:
+        if role != "user" or email not in expected:
+            return _error(409, "identity_conflict")
+        # При таймауте создания известен только служебный адрес.
+        if expected[email] != uid and (expected[email] is not None or uid in ids):
+            return _error(409, "identity_conflict")
+    result = {"success": True, "processed": len(players), "check": data["check"]}
+    if data["check"]:
+        db.session.rollback()
+        return jsonify(result)
+
+    # Отсутствие обоих ключей допустимо при повторе или неполном профиле.
+    victims = [row[0] for row in rows]
+    if victims:
+        affected = db.session.query(Solves.challenge_id).filter(Solves.user_id.in_(victims))
+        dynamic = DynamicChallenge.query.filter(DynamicChallenge.id.in_(affected)).order_by(
+            DynamicChallenge.id).with_for_update().all()
+        # У notifications нет каскада. Остальные связи удаляет PostgreSQL,
+        # включая submissions, solves, awards, unlocks, tracking и tokens.
+        Notifications.query.filter(Notifications.user_id.in_(victims)).delete(synchronize_session=False)
+        Users.query.filter(Users.id.in_(victims), Users.type == "user").delete(synchronize_session=False)
+        for task in dynamic:
+            # Штатный calculate_value делает commit для каждого задания.
+            task.value = DECAY_FUNCTIONS.get(task.function, logarithmic)(task)
+    db.session.commit()
+    for uid in ids.union(victims):
+        clear_user_session(user_id=uid)
+    clear_standings()
+    clear_challenges()
+    return jsonify(result)
 
 
 def _auto_setup(app):
@@ -176,6 +247,7 @@ def load(app):
         if bracket_id is None:
             return _error(400, "unknown_bracket")
 
+        _lock_email(email)
         user = Users.query.filter_by(email=email).first()
         if user is not None:
             # Повторный вызов после сбоя: возвращаем уже созданного.
@@ -207,6 +279,11 @@ def load(app):
                 return _error(409, "name_taken")
             raise
         return jsonify({"success": True, "data": {"id": user.id, "existed": False}})
+
+    @bp.route("/users/delete", methods=["POST"])
+    @bypass_csrf_protection
+    def delete_users():
+        return _delete_players()
 
     @bp.route("/users/<int:user_id>", methods=["PATCH"])
     @bypass_csrf_protection
