@@ -1,0 +1,96 @@
+.main:has(.file-index, .case-reader) {
+  max-width: none; padding: 0; color: #f4ece1;
+  background: #231b1f; min-height: calc(100svh - 76px);
+  --muted: #d3bfb9; --accent: #ff9387;
+}
+.file-banner {
+  padding: clamp(32px, 4vw, 64px) var(--gutter);
+  background: linear-gradient(90deg, #140e12fa 4%, #180e13cf 39%, #21151825 90%), url(/cyberquest/archive.webp) center 52% / cover;
+  border-bottom: 1px solid #60494a; overflow-wrap: anywhere;
+}
+.file-caption, .file-tab, .case-stamp { font: bold 14px/1.3 "Courier New",monospace; text-transform: uppercase; letter-spacing: .07em; }
+.file-caption { color: #ffada1; }
+.file-banner h1 { font: 400 clamp(30px,5vw,62px)/1.07 Mag,Arial; letter-spacing: -.025em; margin: 12px 0 22px; }
+.file-totals, .file-data { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 26px; }
+.file-totals b { margin-left: 4px; color: white; }
+.file-shelves, .reader-grid { padding: 24px var(--gutter) 54px; }
+.file-tools { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; align-items: center; }
+.file-tools [role=group] { display: flex; gap: 26px; }
+.file-tools button { min-height: 46px; padding: 0; font: inherit; background: none; color: #d6c6bf; cursor: pointer; border: 0; border-bottom: 3px solid transparent; }
+.file-tools [aria-pressed=true] { border-color: #ff4947; color: #fff5ec; }
+.file-tools select { width: min(100%,260px); min-height: 46px; background: #32262b; color: #f4ece1; border: 1px solid #745653; border-radius: 9px; font-size: 16px; }
+.file-shelves h2, .reader-grid h2 { font: 400 clamp(22px,2.1vw,30px)/1.15 Mag,Arial; overflow-wrap: anywhere; }
+.file-shelves h2 { display: flex; align-items: center; gap: 16px; margin: 36px 0 20px; }
+.file-shelves h2::after { content: ""; height: 1px; background: #624949; flex: 1; }
+.file-shelves h2 small { order: 1; flex: none; color: #d6c6bf; font: 14px Arial; }
+.file-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,268px),1fr)); gap: 22px; }
+.case-file {
+  --edge: #976e56; --tab: #80543e;
+  display: flex; flex-direction: column; position: relative; margin-top: 26px;
+  padding: 23px 20px 17px; min-height: 148px; gap: 12px;
+  border: 1px solid var(--edge); border-radius: 0 7px 7px 7px;
+  background: linear-gradient(124deg,#493430,#35282a 78%);
+  box-shadow: inset 0 4px #ffffff08, 0 6px 12px #10090c33;
+  text-decoration: none; color: #fff1de; overflow-wrap: anywhere;
+}
+.file-tab {
+  position: absolute; left: -1px; bottom: 100%; padding: 6px 32px 3px 15px;
+  background: var(--tab); color: #fff1de; border-radius: 6px 0 0;
+  clip-path: polygon(0 0,calc(100% - 20px) 0,100% 100%,0 100%); font-size: 13px;
+}
+.case-file::before { content: ""; position: absolute; height: 6px; top: -7px; left: 8px; right: 7px; background: #cfb092; border-radius: 3px 3px 0 0; box-shadow: inset 0 -3px #ab8c73; }
+.case-file strong { font: bold 21px/1.2 Arial; }
+.file-data { gap: 6px 16px; font-size: 14px; color: #e2d0c4; }
+.file-open { display: flex; align-items: center; justify-content: space-between; margin-top: auto; font-size: 15px; color: #ffb1a3; }
+.file-open span { font-size: 22px; line-height: 1; }
+.case-file.cleared { --edge: #73816a; --tab: #495c48; background: linear-gradient(120deg,#343e34,#292e29); }
+.case-stamp { align-self: flex-start; margin-top: auto; padding: 3px 8px; border: 3px double; transform: rotate(-2deg); color: #b7d8ac; font-size: 13px; }
+.case-file.sealed { --edge: #645154; --tab: #59494c; color: #c9b9b6; background: repeating-linear-gradient(130deg,#ffffff03 0 2px,transparent 2px 8px),#2b2427; }
+.sealed::before { background: #69585a; box-shadow: none; }
+a.case-file:is(:hover,:focus-visible) { color: #fff5e8; border-color: #f8c299; }
+.file-shelves .linkbtn { margin-left: 14px; min-height: 44px; }
+.file-back { display: inline-flex; align-items: center; margin-inline: var(--gutter); min-height: 54px; color: #ffac9f; }
+.case-reader .file-banner { padding-block: 34px; }
+.case-reader .file-banner h1 { font-size: clamp(28px,4vw,48px); }
+.reader-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(300px,32%); gap: 5vw; align-items: start; padding-top: 36px; overflow-wrap: anywhere; }
+.reader-grid > * { min-width: 0; }
+.reader-grid h2 { font-size: clamp(21px,2vw,26px); margin-block: 32px 16px; }
+.reader-grid h2:first-child { margin-top: 0; }
+.reader-grid .description { overflow-x: auto; line-height: 1.65; }
+.reader-grid .description :first-child { margin-top: 0; }
+.reader-grid .description img { height: auto; }
+.reader-grid pre, .reader-grid code.block { background: #181316; }
+.reader-grid aside { background: #33282c; border: 1px solid #735854; border-top: 3px solid #cb514e; border-radius: 5px; padding: clamp(18px,2vw,30px); }
+.reader-grid .flag-form { display: grid; gap: 14px; }
+.reader-grid .flag-form input { width: 100%; min-width: 0; font-size: 16px; border-radius: 8px; background: #231b1f; color: #fff5ec; }
+.reader-grid .flag-form > * { min-height: 48px; }
+.file-downloads { padding: 0; list-style: none; }
+.file-downloads a, .case-hint button { display: inline-flex; align-items: center; min-height: 44px; color: #ffab9c; }
+.case-hint { padding-block: 10px; border-block-start: 1px solid #634e49; }
+.case-hint button { margin-left: 10px; }
+@media (prefers-reduced-motion:no-preference) and (hover:hover) {
+  a.case-file { transition: transform .18s, border-color .18s; }
+  a.case-file:hover { transform: translateY(-4px); }
+}
+@media (max-width: 800px) {
+  .reader-grid { grid-template-columns: minmax(0,1fr); gap: 26px; padding-top: 24px; }
+}
+@media (max-width: 650px) {
+  .file-tools [role=group] { width: 100%; justify-content: space-between; gap: 6px; font-size: clamp(14px,4vw,16px); }
+  .file-tools select { width: 100%; }
+  .file-caption { font-size: 12px; }
+  .file-totals { gap: 8px 14px; font-size: 14px; }
+  .file-banner { background-position: 65% center; }
+  .file-shelves { padding-top: 10px; }
+  .file-shelves h2 { margin: 26px 0 18px; }
+  .case-file { padding: 17px 16px 14px; min-height: 120px; gap: 10px; }
+  .case-file strong { font-size: 19px; }
+  .file-grid { gap: 18px; grid-template-columns: minmax(0,1fr); }
+}
+
+.reader-grid .description pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.case-hint button:disabled { color: #b7aaa4; cursor: default; }
+.file-grid a, .reader-grid :is(button,input,a) { scroll-margin-block: 96px; }
+@media (max-width: 650px) {
+  .file-banner { background-image: linear-gradient(90deg,#140e12fa,#180e13aa), url(/cyberquest/archive.webp); }
+}

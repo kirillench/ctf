@@ -1,0 +1,43 @@
+.main .case-hero { padding-block: clamp(32px, 5vh, 68px); }
+.case-hero .cabinet-summary { width: min(100%, 680px); overflow-wrap: anywhere; }
+.case-brand { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; }
+.case-brand .mission-mark { height: 56px; margin: 0; }
+.case-brand span { font: bold 14px Arial; letter-spacing: .13em; text-transform: uppercase; }
+.case-hero h1 { font-size: clamp(28px,4.2vw,58px); margin-bottom: 16px; }
+.case-hero .callsign { color: #ff998b; font-size: 19px; margin-top: -6px; }
+.case-hero .btn { display: inline-flex; gap: 28px; align-items: center; }
+.case-hero .btn span { font: 22px/1 Arial; }
+.mission-time { margin: 22px 0; }
+.mission-time [role=timer] { display: flex; margin-top: 8px; gap: clamp(16px,2.4vw,36px); }
+.mission-time strong, .result-strip dd { font: 400 clamp(27px,3vw,40px)/1.15 Mag,Arial; font-variant-numeric: tabular-nums; }
+.mission-time span { display: block; font-size: 14px; color: #dfcbc3; }
+.case-columns { padding: 34px var(--gutter) 40px; display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: clamp(28px,6vw,104px); }
+.case-columns section { min-width: 0; overflow-wrap: anywhere; }
+.case-columns h2 { font: 400 clamp(23px,2.2vw,32px)/1.15 Mag,Arial; margin: 0 0 20px; }
+.case-columns p, .case-columns dt { color: #d7c8c0; }
+.case-columns dl { margin: 0; }
+.case-columns dd { margin: 0; }
+.case-list > div { display: grid; grid-template-columns: minmax(80px,26%) 1fr; gap: 14px; padding: 11px 0; border-bottom: 1px solid #513e40; }
+.case-list dd { font-weight: 600; }
+.case-list .admitted { color: #bfdaaf; }
+.case-columns .progress { height: 6px; margin: 10px 0; background: #554244; }
+.case-columns .progress div { background: #ff4947; }
+.case-columns summary { cursor: pointer; padding: 10px 0; }
+.case-columns ul { color: #dfcbc3; padding-left: 1.25rem; }
+.case-links { display: flex; flex-wrap: wrap; column-gap: 22px; align-items: center; margin-top: 10px; }
+.case-links a, .case-links button { display: inline-flex; align-items: center; min-height: 44px; color: #ff978a; text-underline-offset: 4px; }
+.case-links button { border: none; background: transparent; padding: 0; font: inherit; text-decoration: underline; cursor: pointer; }
+.case-links button:disabled { color: #d7c8c0; }
+.case-columns .result-strip { display: flex; flex-wrap: wrap; gap: 16px 9%; margin-top: 24px; }
+.result-strip dd { margin-top: 6px; }
+.result-strip small { font: 20px Arial; color: #d7c8c0; }
+@media (max-width: 760px) {
+  .case-columns { grid-template-columns: minmax(0,1fr); gap: 24px; padding-block: 24px; }
+  .case-columns:has(.result-strip) section:last-child { order: -1; }
+  .case-columns h2 { margin-bottom: 10px; }
+  .case-hero h1 { font-size: clamp(27px,8vw,40px); }
+  .case-brand .mission-mark { height: 44px; }
+  .case-hero .btn { gap: 12px; }
+  .case-columns .result-strip { gap: 14px 6%; }
+  .mission-time [role=timer] { justify-content: space-between; max-width: 320px; gap: 5px; }
+}

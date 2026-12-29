@@ -12,10 +12,11 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T = unknown>(path: string, options: { method?: string; body?: unknown } = {}): Promise<T> {
+export async function api<T = unknown>(path: string, options: { method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
   const method = options.method ?? "GET";
   const resp = await fetch(path, {
     method,
+    signal: options.signal,
     credentials: "same-origin",
     headers: {
       // Без этого заголовка backend отклоняет изменяющие запросы (защита от CSRF)
@@ -72,7 +73,9 @@ export type Me = {
   competition: Competition;
 };
 
-export type TaskSummary = {
+export type Medal = { place: number; name: string; solver: string; bonus: number; mine: boolean };
+type TeamPoints = { initial: number; minimum: number; bonus: number; podium: Medal[]; solver: string | null };
+export type TaskSummary = TeamPoints & {
   id: number;
   name: string;
   category: string;
@@ -84,7 +87,9 @@ export type TaskSummary = {
 
 export type Hint = { id: number; cost: number; title: string | null; content?: string; unlocked: boolean };
 
-export type TaskDetail = {
+export type TaskDetail = TeamPoints & {
+  has_team: boolean;
+  rates: number[];
   id: number;
   name: string;
   category: string;

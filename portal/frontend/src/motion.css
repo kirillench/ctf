@@ -1,0 +1,87 @@
+.header .participant-nav svg { display: none; }
+.header .participant-nav a.active { color: #ffaba0; }
+.header .participant-nav a:hover { color: #fff; }
+@media(max-width:840px) { .header .guest-links .public-nav { max-height: calc(100dvh - 68px); overflow-y: auto; overscroll-behavior: contain; } }
+.header .guest-links .public-nav a:focus-visible { outline-offset: -2px; }
+.main:is([data-section="password"], [data-section="forgot"]) {
+  min-height: calc(100svh - 76px);
+  max-width: none;
+  padding: clamp(32px, 7svh, 84px) var(--gutter) 50px;
+  background: linear-gradient(90deg, #130d10fc, #160e12eb 35%, #190e1299 53%, transparent 85%),
+    var(--cq-registration) right center / cover, #20161a;
+}
+.main :is(.password-page, .recovery-page) {
+  margin: 0;
+  width: min(460px, 100%);
+}
+.main :is(.password-page, .recovery-page) .card {
+  container-type: inline-size;
+  background: transparent;
+  border: none;
+  margin: 0;
+  padding: 0;
+  color: #f4ece1;
+  box-shadow: none;
+}
+.main :is(.password-page, .recovery-page) h1 {
+  font: 400 min(10cqi, 42px)/1.1 Mag,Arial;
+  letter-spacing: -.025em;
+  margin: 0 0 24px;
+  overflow-wrap: anywhere;
+}
+.main :is(.password-page, .recovery-page) .row { grid-template-columns: minmax(0,1fr); }
+.main :is(.password-page, .recovery-page) input {
+  min-height: 48px; font-size: 16px; border-radius: 9px;
+  background: #251d21eb; border: 1px solid #886d68; color: #fff5ec;
+}
+.main .password-page .secret-control { position: relative; }
+.main .password-page .secret-control input { padding-right: 50px; }
+.main :is(.password-page, .recovery-page) .btn { width: 100%; min-height: 50px; margin: 6px 0 12px; }
+.main :is(.password-page, .recovery-page) a { color: #ffab9d; text-underline-offset: 4px; display: inline-flex; align-items: center; min-height: 44px; }
+.main :is(.password-page, .recovery-page) .muted { color: #dfcbc3; }
+.main :is(.password-page, .recovery-page) .invalid input { border-color: #ff887d; }
+.main :is(.password-page, .recovery-page) input:focus { outline: 2px solid #ff7368; outline-offset: 2px; }
+.main > p.muted:only-child { min-height: 40vh; display: grid; place-items: center; }
+.main :is(input,select,button,a) { scroll-margin-block: 95px; }
+.main .directory-dialog :is(input,button) { scroll-margin-block: 4px; }
+@media (max-width: 760px) {
+  .header .participant-nav svg { display: block; }
+  .header .participant-nav :is(a,.mobile-unavailable) {
+    display: flex; flex-direction: column; justify-content: center;
+    align-items: center; gap: 5px; min-height: 58px; line-height: 1.15;
+    font: 12px/1.1 Arial; border: none; border-top: 2px solid transparent;
+  }
+  .header .participant-nav a.active {
+    border-color: #ff5553; color: #ffaba0;
+    background: linear-gradient(#5d272f88, transparent);
+  }
+  .header .participant-nav { padding-top: 0; background: #191517; }
+  .header:has(.participant-nav) + .main { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+  .main:is([data-section="password"], [data-section="forgot"]) {
+    min-height: calc(100svh - 68px);
+    background-image: linear-gradient(#140d12ae,#140d12eb 42%,#140d12f2),var(--cq-registration);
+    background-position: 70% center;
+  }
+  .main :is(.password-page,.recovery-page) { margin-inline: auto; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .main { animation: none; }
+  .main > :is(.case-reader,.file-index,.rank-book,.case-hero,.case-columns,.enrollment,.password-page,.recovery-page),
+  .enrollment:has(.step-track) fieldset:not([hidden]) { animation: enter-section .22s ease-out both; }
+  .main > p.muted:only-child { animation: brief-wait .16s .2s backwards; }
+  .header .participant-nav a { transition: color .16s, border-color .16s; }
+  .header .participant-nav a.active svg { animation: select-nav .2s ease-out; }
+  .case-reader .case-stamp { animation: stamp-in .3s ease-out both; }
+  .case-columns .progress > div { transform-origin: left; animation: show-progress .48s ease-out; }
+  @keyframes enter-section { from { opacity: .48; transform: translateY(6px); } }
+  @keyframes brief-wait { from { opacity: 0; } }
+  @keyframes select-nav { from { transform: translateY(2px); } }
+  @keyframes show-progress { from { transform: scaleX(0); } }
+  @keyframes stamp-in { from { opacity: 0; transform: scale(1.16) rotate(-6deg); } }
+}
+@media (max-width:840px) and (prefers-reduced-motion:no-preference) {
+  .guest-links .public-nav[data-open="true"] { animation: enter-section .16s ease-out; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .main *, .header *, .main *::before, .main *::after { animation: none !important; transition: none !important; }
+}

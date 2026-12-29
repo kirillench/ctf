@@ -1,0 +1,36 @@
+@font-face{font-family:Mag;src:url("/cyberquest/title.woff2");font-display:swap}
+@font-face{font-family:"CyberQuest Wordmark";src:url("/cyberquest/wordmark-home.woff?v=9e74e010");font-display:swap}
+:root{--cq-registration:url("/cyberquest/registration.webp?v=681ea9b7");--display:Mag,Arial,sans-serif}
+body,input,select,button{font-family:Arial,sans-serif}
+h1,h2,h3{font-family:Mag,Arial,sans-serif}
+body>header,.header{background:#171416;color:#f4ece1;border-bottom:1px solid #514446}
+.header-inner{max-width:1490px;min-height:79px;padding-block:17px}
+.portal-wordmark{font:24px/1 "CyberQuest Wordmark",Mag,Arial}
+.portal-wordmark b{color:#ff4947}
+.header-user>a{border-bottom:0;font:15px Arial}
+:is(.button,.btn:not(.secondary):not(.small)){border:2px solid transparent;border-radius:16px;background:linear-gradient(#bc3235,#a7222c) padding-box,linear-gradient(100deg,#ff3a51,#ffce99,#af3459,#ff3a51) border-box;background-size:100% 100%,250% 100%;box-shadow:0 0 12px #fc4a573f;animation:registration-glow 3s linear infinite;transition:filter .22s ease}
+:is(.button,.btn:not(.secondary):not(.small)):hover,:is(.button,.btn:not(.secondary):not(.small)):focus-visible{background:linear-gradient(#84212b,#691923) padding-box,linear-gradient(100deg,#ff3a51,#ffce99,#af3459,#ff3a51) border-box;background-size:100% 100%,250% 100%;filter:brightness(.82)}
+@keyframes registration-glow{0%,100%{background-position:0 0,0% 50%}50%{background-position:0 0,100% 50%}}
+#brand-transition{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:100}
+#brand-transition{overflow:hidden}
+#brand-transition.exposing{--rail:clamp(24px,9vh,78px);--pitch:clamp(24px,4.2vw,64px);background:#060606;overflow:hidden}
+#brand-transition.exposing::before{content:'';position:absolute;inset:var(--rail) -3px;background:radial-gradient(ellipse,transparent 34%,#0004 100%),url("/cyberquest/film-field.webp") center/100% 100%;animation:gate-weave .32s steps(1,end) infinite}
+#brand-transition.exposing::after{content:'';position:absolute;inset:0;background:url("/cyberquest/sprocket.svg") left top/var(--pitch) var(--rail) repeat-x,url("/cyberquest/sprocket.svg") left bottom/var(--pitch) var(--rail) repeat-x;animation:advance-holes .52s linear infinite}
+@media (orientation: portrait) {
+  #brand-transition.exposing {
+    --rail: clamp(24px, 9svh, 78px);
+    /* Keep the perforations in the 40:52 proportions of sprocket.svg. */
+    --pitch: calc(var(--rail) * 40 / 52);
+  }
+
+  #brand-transition.exposing::before {
+    background-size: 100% 100%, cover;
+  }
+}
+@keyframes gate-weave{25%{transform:translate(2px,1px)}55%{transform:translate(-1px,0)}80%{transform:translate(1px,-1px)}}
+@keyframes advance-holes{to{background-position:var(--pitch) top,var(--pitch) bottom}}
+
+
+@media(prefers-reduced-motion:reduce){:is(.button,.btn){animation:none;transition:none}}
+
+body>header nav .button,.header .public-nav .button{padding:9px 16px;font-size:14px;border-radius:12px;min-height:40px}

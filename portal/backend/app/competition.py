@@ -1,27 +1,36 @@
+from datetime import datetime, timezone
+
+from sqlalchemy.orm import Session
+
 from app.config import settings
-from app.models import utcnow
+from app.models import EventSchedule, utcnow
 
 
-def phase() -> str:
-    """before — ещё не началось, running — идёт, after — завершено."""
+def utc(value: datetime | None) -> datetime | None:
+    if value is None:
+        return None
+    return value.replace(tzinfo=value.tzinfo or timezone.utc).astimezone(timezone.utc)
+
+
+def info(db: Session) -> dict:
+    schedule = db.get(EventSchedule, 1)
+    start = utc(schedule.start if schedule else settings.competition_start)
+    end = utc(schedule.end if schedule else settings.competition_end)
     now = utcnow()
-    if settings.competition_start and now < settings.competition_start:
-        return "before"
-    if settings.competition_end and now >= settings.competition_end:
-        return "after"
-    return "running"
-
-
-def profile_locked() -> bool:
-    """После старта участник не может менять профиль сам."""
-    return settings.competition_start is not None and utcnow() >= settings.competition_start
-
-
-def info() -> dict:
+    state = "before" if start and now < start else "after" if end and now >= end else "running"
     return {
-        "phase": phase(),
-        "start": settings.competition_start.isoformat() if settings.competition_start else None,
-        "end": settings.competition_end.isoformat() if settings.competition_end else None,
-        "profile_locked": profile_locked(),
-        "server_time": utcnow().isoformat(),
+        "phase": state,
+        "start": start.isoformat() if start else None,
+        "end": end.isoformat() if end else None,
+        "profile_locked": start is not None and now >= start,
+        "server_time": now.isoformat(),
+        "version": schedule.version if schedule else 0,
     }
+
+
+def phase(db: Session) -> str:
+    return info(db)["phase"]
+
+
+def profile_locked(db: Session) -> bool:
+    return info(db)["profile_locked"]

@@ -1,6 +1,6 @@
 import logging
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy import select
@@ -8,9 +8,9 @@ from sqlalchemy import select
 from app import competition
 from app import directory
 from app.config import settings
-from app.db import SessionLocal
+from app.db import SessionLocal, get_db
 from app.models import Account, Role
-from app.routers import admin, auth, me, tasks
+from app.routers import admin, auth, events, me, tasks, teams
 from app.security import hash_password
 
 logging.basicConfig(level=logging.INFO)
@@ -55,11 +55,13 @@ app.include_router(directory.router)
 app.include_router(me.router)
 app.include_router(tasks.router)
 app.include_router(admin.router)
+app.include_router(events.router)
+app.include_router(teams.router)
 
 
 @app.get("/api/competition")
-def competition_info():
-    return competition.info()
+def competition_info(db=Depends(get_db)):
+    return competition.info(db)
 
 
 @app.get("/api/health")

@@ -1,12 +1,17 @@
 """Минимальная админка организатора: участники, блокировка, заявки на сброс пароля."""
-from datetime import timedelta
+from collections import Counter
+from io import BytesIO
+
+import xlsxwriter
+from fastapi.responses import Response
+from datetime import timedelta, timezone
 
 from fastapi import APIRouter, Depends, Request, HTTPException
 from pydantic import BaseModel
-from sqlalchemy import or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy import func, or_, select
+from sqlalchemy.orm import Session, joinedload
 
-from app import ctfd
+from app import ctfd, scoring, server_status
 from app.db import get_db
 from app.models import (
     Account,
@@ -87,23 +92,97 @@ def _participant_row(a: Account) -> dict:
     }
 
 
+@router.get("/server")
+def server(response: Response, org: Account = Depends(require_organizer), db: Session = Depends(get_db)):
+    response.headers["Cache-Control"] = "private, no-store"
+    # Release the session connection before sampling the other services.
+    postgres = db.scalar(select(1)) == 1
+    db.commit()
+    return {**server_status.snapshot(), "postgres": postgres}
+
+
+@router.get("/overview")
+def overview(org: Account = Depends(require_organizer), db: Session = Depends(get_db)):
+    """Сводка за семь календарных дней по Москве и текущий состав участников."""
+    moscow = timezone(timedelta(hours=3))
+    today = utcnow().astimezone(moscow).date()
+    days = {(today - timedelta(days=i)).isoformat(): 0 for i in reversed(range(7))}
+    regions = Counter()
+    groups = Counter()
+    states = Counter()
+    stmt = select(Account.created_at, Account.status, Participant.edu_type,
+                  Participant.region, Participant.profile_status).select_from(Account).outerjoin(
+                      Participant).where(Account.role == Role.participant)
+    for created, status, group, region, profile in db.execute(stmt):
+        day = created.replace(tzinfo=created.tzinfo or timezone.utc).astimezone(moscow).date().isoformat()
+        if day in days:
+            days[day] += 1
+        if region:
+            regions[region] += 1
+        groups[group or "unknown"] += 1
+        states["blocked" if status == AccountStatus.blocked else profile or "incomplete"] += 1
+    pending = db.scalar(select(func.count()).select_from(PasswordResetRequest).where(
+        PasswordResetRequest.status == "new"))
+    return {"total": sum(states.values()), "groups": groups, "states": states,
+            "days": days, "regions": regions.most_common(), "pending": pending}
+
+
+@router.get("/results")
+def results(request: Request, org: Account = Depends(require_organizer), db: Session = Depends(get_db)):
+    standings = scoring.standings(db)
+    output = BytesIO()
+    with xlsxwriter.Workbook(output, {"in_memory": True}) as book:
+        heading = book.add_format({"bold": True, "font_color": "#FFFFFF", "bg_color": "#522831"})
+        for key, title in (("teams", "Команды"), ("personal", "Личный зачёт")):
+            sheet = book.add_worksheet(title)
+            sheet.freeze_panes(1, 0)
+            sheet.set_column("A:C", 16)
+            sheet.set_column("B:B", 32)
+            sheet.set_column("D:E", 25)
+            sheet.write_row(0, 0, ["Место", "Название" if key == "teams" else "Никнейм",
+                                   "Баллы", "В том числе бонус", "Команда"], heading)
+            rows = scoring.board(standings, key)
+            for line, row in enumerate(rows, 1):
+                sheet.write_number(line, 0, row["place"])
+                sheet.write_string(line, 1, row["name"])
+                sheet.write_number(line, 2, row["score"])
+                sheet.write_number(line, 3, row["bonus"])
+                sheet.write_string(line, 4, row["team"] or "")
+            sheet.autofilter(0, 0, len(rows), 4)
+    audit(db, org, "results.export", None, request)
+    db.commit()
+    return Response(content=output.getvalue(),
+                    media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": "attachment; filename=CyberQuest.xlsx", "Cache-Control": "no-store"})
+
+
 @router.get("/participants")
 def participants(request: Request, q: str = "", status: str = "",
-                 org: Account = Depends(require_organizer), db: Session = Depends(get_db)):
+                 org: Account = Depends(require_organizer), db: Session = Depends(get_db),
+                 group: str = "", region: str = "", offset: int = 0, limit: int = 500):
     stmt = select(Account).outerjoin(Participant).where(Account.role == Role.participant)
-    if q:
-        like = f"%{q.strip()}%"
-        stmt = stmt.where(or_(
-            Account.email.ilike(like), Participant.last_name.ilike(like),
-            Participant.first_name.ilike(like), Participant.nickname.ilike(like),
-            Participant.phone.ilike(like), Participant.institution.ilike(like),
-        ))
-    if status:
-        stmt = stmt.where(Participant.profile_status == status)
-    accounts = db.scalars(stmt.order_by(Account.created_at.desc()).limit(500)).all()
-    audit(db, org, "participants.list", None, request, details=f"q={q!r}")
+    for token in q.strip()[:254].split()[:6]:
+        like = "%" + token.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%"
+        stmt = stmt.where(or_(*(column.ilike(like, escape="!") for column in (
+            Account.email, Participant.last_name, Participant.first_name, Participant.middle_name,
+            Participant.nickname, Participant.phone, Participant.institution, Participant.city, Participant.region))))
+    if status == "blocked":
+        stmt = stmt.where(Account.status == AccountStatus.blocked)
+    elif status:
+        stmt = stmt.where(Account.status == AccountStatus.active,
+                          func.coalesce(Participant.profile_status, "incomplete") == status)
+    if group:
+        stmt = stmt.where(Participant.edu_type == group)
+    if region:
+        stmt = stmt.where(Participant.region == region)
+    total = db.scalar(select(func.count()).select_from(stmt.subquery()))
+    stmt = stmt.options(joinedload(Account.participant).joinedload(Participant.ctfd))
+    accounts = db.scalars(stmt.order_by(Account.created_at.desc(), Account.id.desc())
+                          .offset(max(0, offset)).limit(max(1, min(500, limit)))).all()
+    audit(db, org, "participants.list", None, request, details=f"search={bool(q)}, offset={offset}")
+    result = {"total": total, "rows": [_participant_row(a) for a in accounts]}
     db.commit()
-    return {"rows": [_participant_row(a) for a in accounts]}
+    return result
 
 
 class BlockIn(BaseModel):
@@ -150,13 +229,21 @@ def approve(account_id: int, request: Request,
 
 
 @router.get("/password-requests")
-def password_requests(org: Account = Depends(require_organizer), db: Session = Depends(get_db)):
-    reqs = db.scalars(
-        select(PasswordResetRequest).order_by(PasswordResetRequest.created_at.desc()).limit(200)
-    ).all()
+def password_requests(org: Account = Depends(require_organizer), db: Session = Depends(get_db),
+                      status: str = "", offset: int = 0, limit: int = 200):
+    stmt = select(PasswordResetRequest)
+    if status:
+        stmt = stmt.where(PasswordResetRequest.status == status)
+    total = db.scalar(select(func.count()).select_from(stmt.subquery()))
+    reqs = db.scalars(stmt.order_by(PasswordResetRequest.created_at.desc(), PasswordResetRequest.id.desc())
+                      .offset(max(0, offset)).limit(max(1, min(200, limit)))).all()
+    ids = {r.account_id for r in reqs if r.account_id}
+    accounts = {a.id: a for a in db.scalars(select(Account).options(
+        joinedload(Account.participant).joinedload(Participant.ctfd)
+    ).where(Account.role == Role.participant, Account.id.in_(ids)))}
     rows = []
     for r in reqs:
-        a = db.get(Account, r.account_id) if r.account_id else None
+        a = accounts.get(r.account_id)
         rows.append({
             "id": r.id,
             "created_at": r.created_at.isoformat(),
@@ -166,7 +253,7 @@ def password_requests(org: Account = Depends(require_organizer), db: Session = D
             # Звонить нужно на телефон из профиля, а не на контакт из заявки
             "matched": _participant_row(a) if a else None,
         })
-    return {"rows": rows}
+    return {"rows": rows, "total": total}
 
 
 class ResetIn(BaseModel):

@@ -1,14 +1,14 @@
 """Задания в личном кабинете. Всё идёт через плагин portal_bridge в CTFd."""
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from app import competition, ctfd
+from app import competition, ctfd, scoring
 from app.db import get_db
-from app.models import Account, Participant, ProfileStatus
+from app.models import Account, Membership, Participant, PointRules, ProfileStatus, Team
 from app.security import api_error, client_ip, current_account, rate_limit
 
 router = APIRouter(prefix="/api", tags=["tasks"])
@@ -23,7 +23,7 @@ ATTEMPT_MESSAGES = {
 }
 
 
-def _participant_ready(account: Account) -> Participant:
+def _participant_ready(account: Account, db: Session) -> Participant:
     """Допуск к заданиям: профиль заполнен и проверен, соревнование началось."""
     p = account.participant
     if p is None:
@@ -32,7 +32,7 @@ def _participant_ready(account: Account) -> Participant:
         raise api_error(403, "profile_incomplete", "Заполните профиль, чтобы открыть задания")
     if p.profile_status == ProfileStatus.review:
         raise api_error(403, "profile_review", "Профиль на проверке у организаторов")
-    phase = competition.phase()
+    phase = competition.phase(db)
     if phase == "before":
         raise api_error(403, "not_started", "Соревнование ещё не началось")
     return p
@@ -59,11 +59,12 @@ def _raise_for_bridge(status: int, body: dict) -> None:
 
 @router.get("/tasks")
 def list_tasks(request: Request, account: Account = Depends(current_account), db: Session = Depends(get_db)):
-    p = _participant_ready(account)
+    p = _participant_ready(account, db)
     uid = _ctfd_id(db, p)
     status, body = _bridge("GET", f"/bridge/users/{uid}/challenges", request)
     if status != 200 or not body.get("success"):
         _raise_for_bridge(status, body)
+    book = scoring.standings(db)
     tasks = [
         {
             "id": c["id"],
@@ -73,10 +74,12 @@ def list_tasks(request: Request, account: Account = Depends(current_account), db
             "solves": c.get("solves"),
             "solved": bool(c.get("solved_by_me")),
             "locked": c.get("type") == "hidden",
+            **(scoring.task_info(book, p.id, c["id"]) if c.get("type") != "hidden" else {}),
         }
         for c in body["data"]
     ]
-    return {"tasks": tasks, "competition": competition.info()}
+    return {"tasks": tasks, "competition": competition.info(db), "rates": book["rates"],
+            "has_team": p.id in book["players"]}
 
 
 def _get_task(request: Request, uid: int, task_id: int) -> dict:
@@ -89,12 +92,15 @@ def _get_task(request: Request, uid: int, task_id: int) -> dict:
 @router.get("/tasks/{task_id}")
 def get_task(task_id: int, request: Request, account: Account = Depends(current_account),
              db: Session = Depends(get_db)):
-    p = _participant_ready(account)
+    p = _participant_ready(account, db)
     uid = _ctfd_id(db, p)
     c = _get_task(request, uid, task_id)
     if c.get("type") == "hidden":
         raise api_error(403, "locked", "Сначала решите предыдущие задания")
+    book = scoring.standings(db)
     return {
+        "has_team": p.id in book["players"],
+        "rates": book["rates"],
         "id": c["id"],
         "name": c["name"],
         "category": c.get("category"),
@@ -113,14 +119,15 @@ def get_task(task_id: int, request: Request, account: Account = Depends(current_
              "content": h.get("content"), "unlocked": "content" in h}
             for h in c.get("hints", [])
         ],
-        "can_submit": competition.phase() == "running",
+        "can_submit": competition.phase(db) == "running",
+        **scoring.task_info(book, p.id, task_id),
     }
 
 
 @router.get("/tasks/{task_id}/files/{index}")
 def download_file(task_id: int, index: int, request: Request,
                   account: Account = Depends(current_account), db: Session = Depends(get_db)):
-    p = _participant_ready(account)
+    p = _participant_ready(account, db)
     uid = _ctfd_id(db, p)
     files = _get_task(request, uid, task_id).get("files", [])
     if not 0 <= index < len(files):
@@ -154,8 +161,8 @@ class AttemptIn(BaseModel):
 @router.post("/tasks/{task_id}/attempt")
 def attempt(task_id: int, data: AttemptIn, request: Request,
             account: Account = Depends(current_account), db: Session = Depends(get_db)):
-    p = _participant_ready(account)
-    if competition.phase() != "running":
+    p = _participant_ready(account, db)
+    if competition.phase(db) != "running":
         raise api_error(403, "finished", "Соревнование завершено, флаги не принимаются")
     flag = data.flag.strip()
     if not flag or len(flag) > 500:
@@ -164,6 +171,19 @@ def attempt(task_id: int, data: AttemptIn, request: Request,
     rate_limit(f"attempt:{account.id}", limit=20, window_seconds=60)
 
     uid = _ctfd_id(db, p)
+    seat = db.get(Membership, p.id)
+    if not seat:
+        raise api_error(403, "no_team", "Сначала создайте команду или примите приглашение в кабинете")
+    # Serialize teammates from the duplicate check until CTFd has committed the answer.
+    db.get(Team, seat.team_id, with_for_update=True)
+    db.get(PointRules, 1, with_for_update={"read": True})
+    if competition.phase(db) != "running":
+        raise api_error(403, "finished", "Приём ответов закрыт")
+    book = scoring.standings(db)
+    if p.id not in book["players"]:
+        raise api_error(403, "no_team", "Нет доступа к командным заданиям")
+    if seat.team_id in book["wins"].get(task_id, {}):
+        return {"status": "already_solved", "message": "Ваша команда уже решила это задание."}
     status, body = _bridge(
         "POST", f"/bridge/users/{uid}/attempt", request,
         json={"challenge_id": task_id, "submission": flag},
@@ -176,15 +196,27 @@ def attempt(task_id: int, data: AttemptIn, request: Request,
     if status not in (200, 403) or "data" not in body:
         _raise_for_bridge(status, body)
     result = body["data"].get("status", "incorrect")
+    if result == "correct":
+        db.commit()
+        try:
+            info = scoring.task_info(scoring.standings(db), p.id, task_id)
+        except HTTPException:
+            return {"status": result, "message": ATTEMPT_MESSAGES[result]}
+        medal = next((item for item in info.get("podium", []) if item["mine"]), None)
+        if medal:
+            title = ("First Blood", "Second Blood", "Third Blood")[medal["place"] - 1]
+            return {"status": result, "message": f"Верно! {title} · бонус +{medal['bonus']}."}
     return {"status": result, "message": ATTEMPT_MESSAGES.get(result, body["data"].get("message", ""))}
 
 
 @router.post("/tasks/{task_id}/hints/{hint_id}/unlock")
 def unlock_hint(task_id: int, hint_id: int, request: Request,
                 account: Account = Depends(current_account), db: Session = Depends(get_db)):
-    p = _participant_ready(account)
-    if competition.phase() != "running":
+    p = _participant_ready(account, db)
+    if competition.phase(db) != "running":
         raise api_error(403, "finished", "Соревнование завершено, покупка подсказок закрыта")
+    if not db.get(Membership, p.id):
+        raise api_error(403, "no_team", "Для открытия подсказки нужна команда")
     uid = _ctfd_id(db, p)
     task = _get_task(request, uid, task_id)
     if hint_id not in {h["id"] for h in task.get("hints", [])}:
@@ -202,15 +234,7 @@ def unlock_hint(task_id: int, hint_id: int, request: Request,
 
 @router.get("/scoreboard")
 def scoreboard(request: Request, account: Account = Depends(current_account), db: Session = Depends(get_db)):
-    p = _participant_ready(account)
-    if p.edu_type not in ("school", "college"):
-        raise api_error(403, "unknown_bracket", "Для рейтинга нужна зачётная группа")
-    uid = _ctfd_id(db, p)
-    status, body = _bridge("GET", "/bridge/scoreboard", request, params={"bracket": p.edu_type})
-    if status != 200 or not body.get("success"):
-        _raise_for_bridge(status, body)
-    rows = [
-        {"place": r["place"], "name": r["name"], "score": r["score"], "me": r["user_id"] == uid}
-        for r in body["data"]
-    ]
-    return {"bracket": p.edu_type, "rows": rows}
+    p = _participant_ready(account, db)
+    book = scoring.standings(db)
+    return {"recent": scoring.recent(book),
+            **{mode: scoring.board(book, mode, p.id) for mode in ("teams", "personal", "members")}}

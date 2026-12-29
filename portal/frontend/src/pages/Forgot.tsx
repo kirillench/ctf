@@ -24,18 +24,17 @@ export default function Forgot() {
   }
 
   return (
-    <div className="narrow">
+    <div className="narrow recovery-page">
       <div className="card">
-        <h1>Восстановление доступа</h1>
+        <h1>{done ? "Заявка принята" : "Восстановление доступа"}</h1>
         {done ? (
           <>
-            <Alert kind="ok">{done}</Alert>
-            <p className="muted">Организатор позвонит на номер из вашего профиля, сверит данные и сообщит временный пароль. После входа его нужно будет сменить.</p>
+            <p role="status">Организатор позвонит по номеру из профиля и после проверки данных сообщит временный пароль. Смените его при первом входе.</p>
             <Link to="/login">Вернуться ко входу</Link>
           </>
         ) : (
           <>
-            <p className="muted">Оставьте заявку — организатор свяжется с вами по телефону, указанному в профиле.</p>
+            <p className="muted">Укажите данные из профиля. Организатор позвонит вам для проверки.</p>
             <Alert kind="err">{error}</Alert>
             <form onSubmit={submit}>
               <Field label="Email или телефон" required>

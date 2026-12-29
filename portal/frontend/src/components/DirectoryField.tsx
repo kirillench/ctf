@@ -66,7 +66,6 @@ export default function DirectoryField({ field, label, value, region = "", city 
       </div>
       {query.trim() && !rows.includes(query.trim()) &&
         <button className="manual-choice" type="button" onClick={() => choose(query.trim(), true)}>Ввести вручную · {query.trim()}</button>}
-      <small>Города — <a href="https://github.com/hflabs/city">HFLabs</a>. Организации — © <a href="https://www.openstreetmap.org/copyright">участники OpenStreetMap, ODbL</a>.</small>
     </dialog>
   </div>;
 }

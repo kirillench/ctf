@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
+import SecretInput from "../components/SecretInput";
+import { Link, Navigate, useNavigate } from "react-router-dom";
 import { api, ApiError } from "../api";
 import { useSession } from "../session";
 import { Alert, Field, Spinner } from "../components/ui";
@@ -35,23 +36,24 @@ export default function ChangePassword() {
   }
 
   return (
-    <div className="narrow">
+    <div className="narrow password-page">
       <div className="card">
         <h1>Смена пароля</h1>
         {me.must_change_password && <Alert kind="warn">Вы вошли с временным паролем. Задайте свой, чтобы продолжить.</Alert>}
         <Alert kind="err">{error}</Alert>
         <form onSubmit={submit} noValidate>
           <Field label={me.must_change_password ? "Временный пароль" : "Текущий пароль"} required error={errors.current_password}>
-            <input type="password" value={form.current_password} onChange={(e) => setForm({ ...form, current_password: e.target.value })} autoComplete="current-password" />
+            <SecretInput caption="текущий пароль" value={form.current_password} onChange={(e) => setForm({ ...form, current_password: e.target.value })} autoComplete="current-password" />
           </Field>
-          <Field label="Новый пароль" required error={errors.new_password} hint="Не короче 10 символов">
-            <input type="password" value={form.new_password} onChange={(e) => setForm({ ...form, new_password: e.target.value })} autoComplete="new-password" />
+          <Field label="Новый пароль" required error={errors.new_password} hint="От 10 символов, минимум 4 разных">
+            <SecretInput caption="новый пароль" value={form.new_password} onChange={(e) => setForm({ ...form, new_password: e.target.value })} autoComplete="new-password" />
           </Field>
           <Field label="Повторите новый пароль" required error={errors.new_password_confirm}>
-            <input type="password" value={form.new_password_confirm} onChange={(e) => setForm({ ...form, new_password_confirm: e.target.value })} autoComplete="new-password" />
+            <SecretInput caption="повтор нового пароля" value={form.new_password_confirm} onChange={(e) => setForm({ ...form, new_password_confirm: e.target.value })} autoComplete="new-password" />
           </Field>
           <button className="btn" disabled={busy}>Сохранить</button>
         </form>
+        {!me.must_change_password && <Link className="recover-link" to="/cabinet">Вернуться в кабинет</Link>}
       </div>
     </div>
   );

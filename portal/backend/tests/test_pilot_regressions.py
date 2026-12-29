@@ -16,7 +16,7 @@ from app import directory
 from app.config import settings
 from app.db import Base, get_db
 from app.main import app
-from app.models import Account, Consent, CtfdLink, Participant, utcnow
+from app.models import Account, Consent, CtfdLink, Membership, Participant, Team, utcnow
 from app.routers import auth, me, tasks
 from app.security import current_account
 
@@ -171,16 +171,26 @@ def test_directory_search_is_scoped_to_city_and_type(monkeypatch):
 
 
 @pytest.mark.parametrize("group", ["school", "college"])
-def test_scoreboard_uses_group_from_profile(db, http_request, monkeypatch, group):
+def test_scoreboard_includes_team_and_personal_results(db, http_request, monkeypatch, group):
     account = db.get(Account, 1)
-    account.participant.edu_type = group
-    monkeypatch.setattr(tasks.competition, "phase", lambda: "running")
-    monkeypatch.setattr(tasks, "_ctfd_id", lambda *args: 42)
-    def bridge(method, path, request, params):
-        assert params == {"bracket": group}
-        return 200, {"success": True, "data": []}
-    monkeypatch.setattr(tasks, "_bridge", bridge)
-    assert tasks.scoreboard(http_request, account, db) == {"bracket": group, "rows": []}
+    p = account.participant
+    p.edu_type = group
+    p.ctfd = CtfdLink(ctfd_user_id=42, status="created")
+    team = Team(name="Test", name_key="test", invite="example")
+    db.add(team)
+    db.flush()
+    db.add(Membership(participant_id=p.id, team_id=team.id, slot=1))
+    db.commit()
+    monkeypatch.setattr(tasks.competition, "phase", lambda db: "running")
+    monkeypatch.setattr(tasks.scoring, "ledger", lambda: {"tasks": [[1, 100]], "solves": [[1, 42, 1]]})
+    board = tasks.scoreboard(http_request, account, db)
+    assert board["teams"][0]["name"] == "Test"
+    assert board["teams"][0]["score"] == 550
+    assert board["personal"] == board["members"]
+    assert board["personal"][0]["name"] == "player"
+    assert board["personal"][0]["bonus"] == 50
+    assert board["personal"][0]["me"] is True
+
 
 def test_profile_validates_catalog_location_and_accepts_manual_entry(db, http_request, monkeypatch):
     account = db.get(Account, 1)

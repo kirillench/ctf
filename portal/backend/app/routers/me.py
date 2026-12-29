@@ -4,7 +4,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app import competition, ctfd
+from app import competition, ctfd, server_status
 from app.directory import institutions
 from app.config import settings
 from app.db import get_db
@@ -13,8 +13,10 @@ from app.models import (
     Consent,
     CtfdStatus,
     EduType,
+    Membership,
     Participant,
     ProfileStatus,
+    Role,
     utcnow,
 )
 from app.routers.auth import validation_error
@@ -40,7 +42,7 @@ from app.validation import (
     normalize_place,
 )
 
-router = APIRouter(prefix="/api", tags=["me"])
+router = APIRouter(prefix="/api", tags=["me"], lifespan=server_status.monitor)
 
 PROFILE_FIELDS = [
     ("last_name", "Фамилия"),
@@ -96,13 +98,19 @@ def profile_view(db: Session, account: Account) -> dict:
         "profile_missing": missing,
         "profile_progress": round(100 * (total - len(missing)) / total),
         "ctfd_ready": bool(p and p.ctfd and p.ctfd.status == CtfdStatus.created),
-        "competition": competition.info(),
+        "competition": competition.info(db),
     }
 
 
 @router.get("/me")
 def me(account: Account = Depends(current_account), db: Session = Depends(get_db)):
     return profile_view(db, account)
+
+
+@router.post("/me/presence", status_code=204)
+def presence(account: Account = Depends(current_account)):
+    if account.role == Role.participant and not server_status.mark_present(account.id):
+        raise api_error(503, "presence_unavailable", "Не удалось обновить статус")
 
 
 class ProfileIn(BaseModel):
@@ -137,7 +145,7 @@ def save_profile(data: ProfileIn, request: Request, account: Account, db: Sessio
     p = account.participant
     if p is None:
         raise api_error(403, "not_participant", "Профиль есть только у участников")
-    if not staff_edit and p.profile_status != ProfileStatus.incomplete and competition.profile_locked():
+    if not staff_edit and p.profile_status != ProfileStatus.incomplete and competition.profile_locked(db):
         raise api_error(
             403, "profile_locked",
             "Соревнование началось — изменить профиль может только организатор",
@@ -194,6 +202,8 @@ def save_profile(data: ProfileIn, request: Request, account: Account, db: Sessio
     if errors:
         raise validation_error(errors)
 
+    if values["edu_type"] != p.edu_type and db.get(Membership, p.id):
+        raise api_error(409, "team_group", "Нельзя менять учебную группу после вступления в команду")
     changed = any(getattr(p, key) != value for key, value in values.items())
     for key, value in values.items():
         setattr(p, key, value)

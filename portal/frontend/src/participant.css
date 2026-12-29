@@ -1,0 +1,120 @@
+:root { --gutter: max(5vw, (100vw - 1360px) / 2); }
+.header .header-inner {
+  max-width: none;
+  padding: 15px var(--gutter);
+  min-height: 75px;
+  gap: 20px;
+}
+.header .brand { font: 24px/1 "CyberQuest Wordmark", Mag, Arial; letter-spacing: normal; white-space: nowrap; }
+.header .brand b { color: #ff4947; }
+.header .header-user { margin-left: auto; }
+.header-user > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.header .participant-nav { margin-left: auto; flex: none; }
+.header .header-user .btn { border-radius: 12px; min-height: 44px; }
+.guest-toggle { display: none; }
+.guest-links .public-nav { display: flex; align-items: center; gap: 2.4vw; font: 15px Arial; }
+.guest-links a { color: #f4ece1; text-decoration: none; }
+.guest-links a:hover { text-decoration: underline; }
+.guest-links .button { font-weight: bold; color: white; }
+.main:has(.auth-layout, .cabinet-hero) { padding: 0; max-width: none; }
+.auth-layout {
+  display: block;
+  min-height: calc(100svh - 75px);
+  border: none;
+  padding: clamp(32px, 6svh, 90px) var(--gutter);
+  background: linear-gradient(90deg, #130d10fc, #160e12ed 32%, #190e1299 50%, #1a101000 77%),
+    var(--cq-registration) center right / cover no-repeat, #20161a;
+}
+.auth-layout .auth-paper {
+  width: min(460px, 100%);
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  justify-self: start;
+}
+.mission-mark { display: block; width: auto; height: clamp(58px, 9svh, 90px); margin-bottom: 22px; }
+.auth-paper h1, .cabinet-summary h1 {
+  margin: 0 0 20px;
+  font: 400 clamp(25px, 8.3vw, 46px)/1.06 Mag, Arial;
+  color: #f4ece1;
+  letter-spacing: -.025em;
+}
+.auth-switch { margin-bottom: 22px; border-color: #785958; }
+.auth-switch::after { background: #ff4947; height: 3px; }
+.auth-switch a { color: #dacbc4; font-size: 17px; }
+.auth-switch a.active { color: #fff5eb; }
+.access-form .field input {
+  background: #251d21eb;
+  border: 1px solid #886d68;
+  border-radius: 9px;
+  min-height: 48px;
+  font-size: 16px;
+  color: #fff5ec;
+}
+.access-form .field input:focus { outline: 2px solid #ff7368; outline-offset: 2px; }
+.access-form .field label { color: #f4ece1; }
+.access-consent { color: #f4ece1; }
+.access-form .access-submit { min-height: 50px; font-size: 17px; }
+.access-submit span { font: 24px/1 Arial; }
+.access-form .recover-link, .dossier-sheet a {
+  display: inline-flex; min-height: 44px; align-items: center; margin-top: 6px;
+  color: #ff9387; text-underline-offset: 4px;
+}
+.main .cabinet-hero {
+  margin: 0;
+  padding: clamp(36px, 7vh, 85px) var(--gutter);
+  border: none;
+  border-bottom: 1px solid #514446;
+  border-radius: 0;
+  background: linear-gradient(90deg,#140e12fa 0%,#180f14e8 28%,#120c1040 65%,transparent),
+    url("/cyberquest/desk-home.webp") center 48% / cover;
+}
+.cabinet-summary { max-width: 100%; }
+.cabinet-summary h1 { font-size: clamp(26px, 8.5vw, 58px); }
+.cabinet-summary p { color: #f4ece1; margin-bottom: 22px; }
+.main .dossier-grid { margin: 0 var(--gutter); padding-block: 32px; gap: 20px; }
+.dossier-grid .dossier-sheet {
+  border: 1px solid #634e49;
+  border-radius: 8px;
+  background: linear-gradient(120deg,#372a2d,#2c2327);
+  padding: clamp(20px, 2.3vw, 34px);
+  box-shadow: none;
+}
+.dossier-sheet h2 { font-size: clamp(21px, 2vw, 28px); font-weight: 400; }
+.dossier-sheet p { margin: .6rem 0 0; }
+.dossier-sheet .progress { height: 6px; margin: .85rem 0; }
+.dossier-sheet .progress > div { background: #ff4947; }
+@media (max-width: 1080px) {
+  .header .header-user > span { display: none; }
+  .header .participant-nav { gap: 1.4vw; }
+  .auth-layout { background-image: linear-gradient(90deg,#130d10fa,#150c11d9 48%,#10070933),var(--cq-registration); }
+}
+@media (max-width: 840px) {
+  .header .header-inner { gap: 8px; padding-block: 11px; min-height: 67px; }
+  .header .brand { font-size: clamp(17px, 5.3vw, 24px); }
+  .header .header-user:has(.guest-links) { margin-left: auto; width: auto; }
+  .guest-toggle { display: block; border: 1px solid #80625e; background: transparent; border-radius: 14px; min-height: 44px; font-size: 16px; padding-inline: 14px; color: #f4ece1; }
+  .guest-links .public-nav { display: none; position: absolute; top: 100%; inset-inline: 0; background: #171416; padding: 0 var(--gutter) 18px; border-bottom: 1px solid #514446; }
+  .guest-links .public-nav[data-open="true"] { display: grid; gap: 4px; }
+  .guest-links .public-nav a { display: grid; min-height: 44px; align-items: center; }
+  .guest-links .button { text-align: center; }
+}
+@media (max-width: 760px) {
+  .header { backdrop-filter: none; background: #171416; }
+  .header .participant-nav { gap: 0; }
+  .header .participant-nav a { font-size: clamp(12px,3.4vw,14px); }
+  .auth-layout { min-height: calc(100svh - 67px); padding-block: 30px 42px; background-image: linear-gradient(#140d1275,#140d12e6 34%,#140d12f2),var(--cq-registration); background-position: 70% center; }
+  .auth-layout .auth-paper { margin-inline: auto; }
+  .mission-mark { height: 56px; margin-bottom: 18px; }
+  .auth-paper h1 { margin-bottom: 12px; }
+  .access-form .field { margin-bottom: 14px; }
+  .main .cabinet-hero { background-image: linear-gradient(100deg,#140e12fa,#150d13b8 66%,#150d1344),url("/cyberquest/desk-home.webp"); }
+  .main .dossier-grid { grid-template-columns: minmax(0,1fr); gap: 14px; padding-block: 20px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cabinet-welcome .mission-mark { animation: mission-reveal .72s ease-out; }
+  @keyframes mission-reveal { from { opacity: 0; transform: translateY(6px); } }
+}

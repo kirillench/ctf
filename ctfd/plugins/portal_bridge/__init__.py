@@ -297,6 +297,20 @@ def load(app):
 
     # ---------- рейтинг ----------
 
+    @bp.route("/team-ledger", methods=["GET"])
+    def team_ledger():
+        # No flags, IPs, names or unsuccessful attempts leave CTFd.
+        from CTFd.models import Awards, Solves
+        tasks = db.session.query(Challenges.id, Challenges.value).filter(
+            Challenges.state == "visible").all()
+        solves = db.session.query(Solves.challenge_id, Solves.user_id, Solves.id).join(
+            Challenges, Challenges.id == Solves.challenge_id).filter(
+                Challenges.state == "visible").order_by(Solves.date, Solves.id).all()
+        adjustments = db.session.query(Awards.user_id, db.func.sum(Awards.value)).group_by(
+            Awards.user_id).all()
+        return jsonify(success=True, tasks=[list(row) for row in tasks],
+                       solves=[list(row) for row in solves], adjustments=[list(row) for row in adjustments])
+
     @bp.route("/scoreboard", methods=["GET"])
     def scoreboard():
         from CTFd.utils.scores import get_standings

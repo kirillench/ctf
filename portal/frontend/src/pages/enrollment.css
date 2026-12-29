@@ -1,0 +1,56 @@
+.access-form .secret-control { position: relative; }
+.access-form .secret-control input { padding-right: 50px; }
+.secret-control button {
+  position: absolute; right: 2px; top: 50%; transform: translateY(-50%);
+  display: grid; place-items: center; width: 44px; height: 44px;
+  background: transparent; color: #e0cfc6; border: 0; cursor: pointer;
+}
+.secret-control button:hover { color: white; }
+.password-guide {
+  display: flex; flex-wrap: wrap; gap: 4px 18px; margin: -6px 0 16px;
+  font-size: 14px; color: #dfcbc3;
+}
+.password-guide [data-ok=true] { color: #bce7b0; }
+.password-guide span:not([data-ok=true])::before { content: "· "; }
+.access-form .field.invalid .secret-control input { border-color: #ff887d; }
+.main .enrollment {
+  margin: 0 auto; border: 1px solid #634e49; border-radius: 10px;
+  background: #2e2428; color: #f4ece1; box-shadow: none;
+}
+.enrollment h1 { font-size: clamp(24px, 6.7vw, 42px); margin: 0 0 24px; outline: none; }
+.enrollment :is(h1, input, select, button) { scroll-margin-block: 100px; }
+.enrollment fieldset { margin: 0; border: 0; padding: 0; }
+.enrollment fieldset[hidden] { display: none; }
+.enrollment legend { margin-bottom: 16px; font-size: 20px; }
+.enrollment .row { grid-template-columns: repeat(auto-fit,minmax(min(100%,180px),1fr)); }
+.enrollment :is(input:not([type=checkbox]), select, .directory-trigger) { min-height: 48px; font-size: 16px; border-radius: 8px; }
+.enrollment .directory-trigger { overflow-wrap: anywhere; }
+.enrollment .check { display: flex; align-items: flex-start; gap: 10px; }
+.enrollment .check input { flex: none; width: 18px; height: 18px; accent-color: #cf3938; }
+.step-track { display: flex; gap: 10px; list-style: none; margin: 0 0 26px; padding: 0; }
+.step-track li { flex: 1; border-bottom: 3px solid #735957; color: #d3bfb9; padding-bottom: 10px; }
+.step-track [aria-current] { color: #fff5ec; border-color: #ff4947; font-weight: bold; }
+.step-track .complete { border-color: #a7887c; }
+.enroll-actions { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.enroll-actions .btn { min-height: 48px; }
+.enroll-actions .secondary { border-radius: 14px; }
+.enroll-actions button[type=submit] { margin-left: auto; min-width: 140px; }
+@media (max-width: 650px) {
+  .main .enrollment { background: transparent; padding: 4px 0 12px; border: none; }
+  .enrollment .row { grid-template-columns: minmax(0,1fr); }
+  .step-track { gap: 7px; font-size: clamp(13px,3.55vw,16px); }
+  .enroll-actions { gap: 8px; }
+  .enroll-actions .btn { padding-inline: 12px; }
+  .enroll-actions button[type=submit] { flex: 1; min-width: 0; }
+  .enrollment .directory-dialog[open] { inset: auto 0 0; margin: 0; border-radius: 18px 18px 0 0; max-height: 80dvh; }
+  .enrollment .directory-dialog header h2 { font-size: 20px; }
+  .enrollment .directory-results { min-height: 0; }
+}
+@media (max-width: 650px) and (prefers-reduced-motion: no-preference) {
+  .enrollment .directory-dialog[open] { animation: sheet-enter .2s ease-out; }
+  @keyframes sheet-enter { from { transform: translateY(36px); opacity: 0; } }
+}
+
+.enrollment:has(.step-track) legend {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+}

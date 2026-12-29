@@ -4,6 +4,8 @@ from enum import StrEnum
 from sqlalchemy import (
     BigInteger,
     Boolean,
+    CheckConstraint,
+    UniqueConstraint,
     DateTime,
     ForeignKey,
     Integer,
@@ -95,8 +97,40 @@ class Participant(Base):
     ctfd: Mapped["CtfdLink | None"] = relationship(back_populates="participant", uselist=False)
 
 
+class Team(Base):
+    __tablename__ = "portal_teams"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(40))
+    name_key: Mapped[str] = mapped_column(String(128), unique=True)
+    invite: Mapped[str] = mapped_column(String(48), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Membership(Base):
+    __tablename__ = "team_members"
+    __table_args__ = (
+        CheckConstraint("slot BETWEEN 1 AND 5", name="team_slot_range"),
+        UniqueConstraint("team_id", "slot", name="team_slot_unique"),
+    )
+    participant_id: Mapped[int] = mapped_column(ForeignKey("participants.id"), primary_key=True)
+    team_id: Mapped[int] = mapped_column(ForeignKey("portal_teams.id", ondelete="CASCADE"))
+    slot: Mapped[int] = mapped_column(Integer)
+    joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class PointRules(Base):
+    __tablename__ = "point_rules"
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
+    multiplier: Mapped[int] = mapped_column(Integer)
+    first: Mapped[int] = mapped_column(Integer)
+    second: Mapped[int] = mapped_column(Integer)
+    third: Mapped[int] = mapped_column(Integer)
+    mixed: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
 class Consent(Base):
     __tablename__ = "consents"
+    __table_args__ = (Index("ix_consents_account_document_version", "account_id", "document", "version"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"))
@@ -169,3 +203,22 @@ class AuditLog(Base):
     details: Mapped[str | None] = mapped_column(Text)
     ip: Mapped[str | None] = mapped_column(String(45))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class EventSchedule(Base):
+    __tablename__ = "event_schedule"
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
+    start: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    version: Mapped[int] = mapped_column(default=1)
+    __mapper_args__ = {"version_id_col": version}
+
+
+class Bulletin(Base):
+    __tablename__ = "event_bulletins"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    title: Mapped[str] = mapped_column(String(120))
+    body: Mapped[str] = mapped_column(Text)
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    version: Mapped[int] = mapped_column(default=1)
+    __mapper_args__ = {"version_id_col": version}
