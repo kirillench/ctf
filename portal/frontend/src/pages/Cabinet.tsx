@@ -74,7 +74,7 @@ export default function Cabinet() {
   const showResults = me.task_access_ready && c.phase !== "before" && p?.edu_type;
   const group = p?.edu_type ? (school ? "Школьники" : "Студенты колледжей") : "После заполнения профиля";
   const action = incomplete ? ["/profile", "Заполнить профиль"]
-    : ready && !me.task_access_ready ? ["#team", "Создать команду или вступить"]
+    : ready && !me.task_access_ready ? null
     : !showResults || !c.tasks_visible ? ["/profile", "Открыть профиль"]
     : c.phase === "after" ? ["/scoreboard", "Итоговый рейтинг"] : ["/tasks", "К заданиям"];
   return <>
@@ -88,8 +88,8 @@ export default function Cabinet() {
         {p?.nickname && <p className="callsign">@{p.nickname}</p>}
         {incomplete && <p>Заполните профиль для участия в олимпиаде.</p>}
         {status === "review" && <p>Организаторы проверяют ваш профиль.</p>}
-        {(!me.team_size || me.team_size > 5) && <p>Для допуска к заданиям необходимо состоять в команде</p>}
-        <Link className="btn" to={action[0]}>{action[1]} <span aria-hidden="true">→</span></Link>
+        {(!me.team_size || me.team_size > 5) && <p>Для допуска к заданиям необходимо состоять в команде.</p>}
+        {action && <Link className="btn" to={action[0]}>{action[1]} <span aria-hidden="true">→</span></Link>}
       </div>
     </section>
     <Bulletins />
