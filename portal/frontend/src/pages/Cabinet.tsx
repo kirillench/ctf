@@ -13,14 +13,12 @@ const date = new Intl.DateTimeFormat("ru-RU", {
 function Countdown({ event }: { event: Competition }) {
   const { refresh, receivedAt } = useSession();
   const [now, setNow] = useState(Date.now);
-  const registration = !event.tasks_visible && !event.end && !event.start;
-  const target = registration ? event.registration_end : event.end ?? (event.phase === "before" ? event.start : null);
+  const untilStart = event.phase === "before" || (!event.start && !!event.task_start);
+  const target = untilStart ? event.task_start : event.end;
   const deadline = target ? receivedAt + Date.parse(target) - Date.parse(event.server_time) : 0;
-  const start = event.phase === "before" && event.start
-    ? receivedAt + Date.parse(event.start) - Date.parse(event.server_time) : 0;
   const left = Math.max(0, Math.ceil((deadline - now) / 1000));
   const expired = left === 0;
-  const resync = !registration && (expired || (!!start && now >= start));
+  const resync = expired && (!untilStart || !!event.start);
   useEffect(() => {
     if (!deadline || expired || event.phase === "after") return;
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -37,19 +35,19 @@ function Countdown({ event }: { event: Competition }) {
   }, [deadline, resync, event.phase, refresh]);
 
   if (event.phase === "after") return <p>Олимпиада завершена. Приём флагов закрыт.</p>;
+  if (!event.tasks_visible && (!untilStart || expired)) return <p role="status">Ожидаем открытия заданий организатором.</p>;
   if (!target || !deadline) return null;
-  if (registration && expired) return <p role="status">Регистрация завершена.</p>;
   if (expired) return <p role="status">Уточняем статус олимпиады…</p>;
   const units = [Math.floor(left / 86400), Math.floor(left / 3600) % 24, Math.floor(left / 60) % 60, left % 60];
   return <div className="mission-time">
-    {registration ? "До окончания регистрации" : event.end ? "До окончания соревнований" : "До старта"}
+    {untilStart ? "До начала решения заданий" : "До окончания соревнований"}
     <div role="timer">
       {units.map((value, i) => <div key={i}>
         <strong>{String(value).padStart(2, "0")}</strong>
         <span>{["дни", "часы", "минуты", "секунды"][i]}</span>
       </div>)}
     </div>
-    {registration && <span>Регистрация по 12 февраля 2027 года включительно · МСК</span>}
+    {untilStart && <span>Старт · <time dateTime={target}>{date.format(new Date(target))} МСК</time></span>}
   </div>;
 }
 

@@ -268,8 +268,29 @@ def test_hide_tasks_protects_files_hints_answers_and_direct_urls(site, monkeypat
     event = client.get("/api/competition").json()
     assert not event["tasks_visible"] and not event["teams_locked"]
     assert event["registration_end"] == "2027-02-13T00:00:00+03:00"
+    assert event["task_start"] == "2027-02-13T00:00:00+03:00"
+    assert event["start"] is None
     actor[0] = 1
     assert client.put(url, json={**data, "tasks_visible": True, "version": 1}).json()["tasks_visible"]
     actor[0] = 3
     monkeypatch.setattr(ctfd, "call", lambda *a, **k: (200, {"success":True, "data":[], "tasks":[], "solves":[]}))
     assert client.get("/api/tasks").status_code == 200
+
+
+def test_task_countdown_uses_scheduled_start_independently_of_registration(site, monkeypatch):
+    from app import competition
+    from datetime import datetime
+
+    client, db, actor, _ = site
+    monkeypatch.setattr(competition, "utcnow", lambda: datetime.fromisoformat("2027-02-13T08:00:00+03:00"))
+    data = {"start": "2027-02-13T10:00:00+03:00", "end": "2027-02-13T18:00:00+03:00",
+            "tasks_visible": False, "version": 0}
+    assert client.put("/api/admin/schedule", json=data).status_code == 200
+    actor[0] = 3
+    public = client.get("/api/competition").json()
+    cabinet = client.get("/api/me").json()["competition"]
+    for event in (public, cabinet):
+        assert event["phase"] == "before"
+        assert event["task_start"] == event["start"] == "2027-02-13T07:00:00+00:00"
+        assert event["registration_end"] == "2027-02-13T00:00:00+03:00"
+        assert not event["tasks_visible"] and not event["teams_locked"]

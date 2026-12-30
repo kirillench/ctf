@@ -69,7 +69,7 @@ function ScheduleEditor() {
       <label className="event-visibility"><input type="checkbox" checked={visible} disabled={busy}
         onChange={e => setVisible(e.target.checked)} /> Показывать задания участникам</label>
       <p>Скрытые задания недоступны даже по прямой ссылке. Решения сохраняются. До старта закрыты задания и рейтинг.</p>
-      <p>Составы команд фиксируются в момент старта. Если старт не задан, их можно менять до финиша. Время финиша задаёт обратный отсчёт.</p>
+      <p>Составы команд фиксируются в момент старта. Если старт не задан, их можно менять до финиша. Таймер в кабинете сначала показывает время до начала решения заданий, затем до финиша.</p>
       {invalid && <p role="alert">Финиш должен быть позже старта.</p>}
       <div className="event-actions">
         <button className="btn" disabled={!changed || busy || invalid}>Сохранить расписание</button>
@@ -183,7 +183,7 @@ export function Bulletins() {
         setFailed(false);
         const event = feed.competition;
         if (event.phase !== current?.phase || event.start !== current?.start || event.end !== current?.end
-            || event.tasks_visible !== current?.tasks_visible) await refresh();
+            || event.tasks_visible !== current?.tasks_visible || event.task_start !== current?.task_start) await refresh();
       } catch { if (active) setFailed(true); }
       finally { loading = false; }
     }
@@ -191,7 +191,7 @@ export function Bulletins() {
     const timer = setInterval(read, 60000);
     document.addEventListener("visibilitychange", read);
     return () => { active = false; clearInterval(timer); document.removeEventListener("visibilitychange", read); };
-  }, [current?.phase, current?.start, current?.end, current?.tasks_visible, refresh]);
+  }, [current?.phase, current?.start, current?.end, current?.tasks_visible, current?.task_start, refresh]);
 
   if (!items.length && !failed) return null;
   return <section className="bulletins">
