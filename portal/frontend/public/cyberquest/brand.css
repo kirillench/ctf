@@ -1,13 +1,12 @@
-@font-face{font-family:Mag;src:url("/cyberquest/title.woff2");font-display:swap}
 @font-face{font-family:"CyberQuest Wordmark";src:url("/cyberquest/wordmark-home.woff?v=9e74e010");font-display:swap}
-:root{--cq-registration:url("/cyberquest/registration.webp?v=681ea9b7");--display:Mag,Arial,sans-serif}
-body,input,select,button{font-family:Arial,sans-serif}
-h1,h2,h3{font-family:Mag,Arial,sans-serif}
+:root{--ui-font:Arial,sans-serif;--cq-registration:url("/cyberquest/registration.webp?v=681ea9b7");--display:var(--ui-font)}
+body,input,select,button,textarea{font-family:var(--ui-font)}
+h1,h2,h3{font-family:var(--ui-font);font-weight:700}
 body>header,.header{background:#171416;color:#f4ece1;border-bottom:1px solid #514446}
 .header-inner{max-width:1490px;min-height:79px;padding-block:17px}
-.portal-wordmark{font:24px/1 "CyberQuest Wordmark",Mag,Arial}
+.portal-wordmark{font:24px/1 "CyberQuest Wordmark",Arial}
 .portal-wordmark b{color:#ff4947}
-.header-user>a{border-bottom:0;font:15px Arial}
+.header-user>a{border-bottom:0;font:15px var(--ui-font)}
 :is(.button,.btn:not(.secondary):not(.small)){border:2px solid transparent;border-radius:16px;background:linear-gradient(#bc3235,#a7222c) padding-box,linear-gradient(100deg,#ff3a51,#ffce99,#af3459,#ff3a51) border-box;background-size:100% 100%,250% 100%;box-shadow:0 0 12px #fc4a573f;animation:registration-glow 3s linear infinite;transition:filter .22s ease}
 :is(.button,.btn:not(.secondary):not(.small)):hover,:is(.button,.btn:not(.secondary):not(.small)):focus-visible{background:linear-gradient(#84212b,#691923) padding-box,linear-gradient(100deg,#ff3a51,#ffce99,#af3459,#ff3a51) border-box;background-size:100% 100%,250% 100%;filter:brightness(.82)}
 @keyframes registration-glow{0%,100%{background-position:0 0,0% 50%}50%{background-position:0 0,100% 50%}}

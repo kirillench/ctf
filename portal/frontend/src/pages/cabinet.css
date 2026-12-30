@@ -2,20 +2,20 @@
 .case-hero .cabinet-summary { width: min(100%, 680px); overflow-wrap: anywhere; }
 .case-brand { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; }
 .case-brand .mission-mark { height: 56px; margin: 0; }
-.case-brand span { font: bold 14px Arial; letter-spacing: .13em; text-transform: uppercase; }
+.case-brand span { font: bold 14px var(--ui-font); letter-spacing: .13em; text-transform: uppercase; }
 .case-hero h1 { font-size: clamp(28px,4.2vw,58px); margin-bottom: 16px; }
 .case-hero .callsign { color: #ff998b; font-size: 19px; margin-top: -6px; }
 .case-hero .btn { display: inline-flex; gap: 28px; align-items: center; }
-.case-hero .btn span { font: 22px/1 Arial; }
+.case-hero .btn span { font: 22px/1 var(--ui-font); }
 .mission-time { margin: 22px 0; }
 .task-opening { text-align: center; }
 .task-opening .mission-time [role=timer] { width: fit-content; max-width: 100%; margin-inline: auto; }
 .mission-time [role=timer] { display: flex; margin-top: 8px; gap: clamp(16px,2.4vw,36px); }
-.mission-time strong, .result-strip dd { font: 400 clamp(27px,3vw,40px)/1.15 Mag,Arial; font-variant-numeric: tabular-nums; }
+.mission-time strong, .result-strip dd { font: 700 clamp(27px,3vw,40px)/1.15 var(--ui-font); font-variant-numeric: tabular-nums; }
 .mission-time span { display: block; font-size: 14px; color: #dfcbc3; }
 .case-columns { padding: 34px var(--gutter) 40px; display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: clamp(28px,6vw,104px); }
 .case-columns section { min-width: 0; overflow-wrap: anywhere; }
-.case-columns h2 { font: 400 clamp(23px,2.2vw,32px)/1.15 Mag,Arial; margin: 0 0 20px; }
+.case-columns h2 { font: 700 clamp(23px,2.2vw,32px)/1.15 var(--ui-font); margin: 0 0 20px; }
 .case-columns p, .case-columns dt { color: #d7c8c0; }
 .case-columns dl { margin: 0; }
 .case-columns dd { margin: 0; }
@@ -32,7 +32,7 @@
 .case-links button:disabled { color: #d7c8c0; }
 .case-columns .result-strip { display: flex; flex-wrap: wrap; gap: 16px 9%; margin-top: 24px; }
 .result-strip dd { margin-top: 6px; }
-.result-strip small { font: 20px Arial; color: #d7c8c0; }
+.result-strip small { font: 20px var(--ui-font); color: #d7c8c0; }
 @media (max-width: 760px) {
   .case-columns { grid-template-columns: minmax(0,1fr); gap: 24px; padding-block: 24px; }
   .case-columns:has(.result-strip) section:last-child { order: -1; }

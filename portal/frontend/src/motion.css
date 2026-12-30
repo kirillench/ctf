@@ -24,7 +24,7 @@
   box-shadow: none;
 }
 .main :is(.password-page, .recovery-page) h1 {
-  font: 400 min(10cqi, 42px)/1.1 Mag,Arial;
+  font: 700 min(10cqi, 42px)/1.1 var(--ui-font);
   letter-spacing: -.025em;
   margin: 0 0 24px;
   overflow-wrap: anywhere;
@@ -49,7 +49,7 @@
   .header .participant-nav :is(a,.mobile-unavailable) {
     display: flex; flex-direction: column; justify-content: center;
     align-items: center; gap: 5px; min-height: 58px; line-height: 1.15;
-    font: 12px/1.1 Arial; border: none; border-top: 2px solid transparent;
+    font: 12px/1.1 var(--ui-font); border: none; border-top: 2px solid transparent;
   }
   .header .participant-nav a.active {
     border-color: #ff5553; color: #ffaba0;

@@ -13,7 +13,7 @@
   --warn-bg: #fff6e0;
   --warn: #8a5a00;
   --radius: 10px;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-family: var(--ui-font);
   color: var(--text);
   background: var(--bg);
   line-height: 1.5;

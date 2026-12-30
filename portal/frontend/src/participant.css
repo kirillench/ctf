@@ -5,14 +5,14 @@
   min-height: 75px;
   gap: 20px;
 }
-.header .brand { font: 24px/1 "CyberQuest Wordmark", Mag, Arial; letter-spacing: normal; white-space: nowrap; }
+.header .brand { font: 24px/1 "CyberQuest Wordmark", Arial; letter-spacing: normal; white-space: nowrap; }
 .header .brand b { color: #ff4947; }
 .header .header-user { margin-left: auto; }
 .header-user > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .header .participant-nav { margin-left: auto; flex: none; }
 .header .header-user .btn { border-radius: 12px; min-height: 44px; }
 .guest-toggle { display: none; }
-.guest-links .public-nav { display: flex; align-items: center; gap: 2.4vw; font: 15px Arial; }
+.guest-links .public-nav { display: flex; align-items: center; gap: 2.4vw; font: 15px var(--ui-font); }
 .guest-links a { color: #f4ece1; text-decoration: none; }
 .guest-links a:hover { text-decoration: underline; }
 .guest-links .button { font-weight: bold; color: white; }
@@ -37,7 +37,7 @@
 .mission-mark { display: block; width: auto; height: clamp(58px, 9svh, 90px); margin-bottom: 22px; }
 .auth-paper h1, .cabinet-summary h1 {
   margin: 0 0 20px;
-  font: 400 clamp(25px, 8.3vw, 46px)/1.06 Mag, Arial;
+  font: 700 clamp(25px, 8.3vw, 46px)/1.06 var(--ui-font);
   color: #f4ece1;
   letter-spacing: -.025em;
 }
@@ -57,7 +57,7 @@
 .access-form .field label { color: #f4ece1; }
 .access-consent { color: #f4ece1; }
 .access-form .access-submit { min-height: 50px; font-size: 17px; }
-.access-submit span { font: 24px/1 Arial; }
+.access-submit span { font: 24px/1 var(--ui-font); }
 .access-form .recover-link, .dossier-sheet a {
   display: inline-flex; min-height: 44px; align-items: center; margin-top: 6px;
   color: #ff9387; text-underline-offset: 4px;

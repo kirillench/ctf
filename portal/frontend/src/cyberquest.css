@@ -10,7 +10,7 @@
   --ok: #345b44;
   --ok-bg: #e4ecdf;
   --radius: 3px;
-  --mono: "Courier New", monospace;
+
   --wine: #421d28;
   --night: #201519;
   --cream: #f8eadc;
@@ -28,7 +28,7 @@ input[type="checkbox"] { accent-color: var(--accent); }
 fieldset, .row > *, .flag-form > input { min-width: 0; }
 .row { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
 .brand small, .archive-label, .archive-stamp, .category-heading small, .task .value, .task .badge {
-  font-family: var(--mono);
+  font-family: var(--ui-font);
 }
 
 .header {
@@ -177,8 +177,8 @@ fieldset, .row > *, .flag-form > input { min-width: 0; }
 .tasks .task.solved::before { background: var(--ok); }
 .tasks .task.locked { background-color: #e7d8c6; }
 .task .name, .task .meta { overflow-wrap: anywhere; }
-.task .value { display: grid; align-content: start; text-align: right; font: bold 1.45rem/1.1 var(--mono); }
-.task .value small { font: .7rem/1.4 var(--mono); color: var(--muted); }
+.task .value { display: grid; align-content: start; text-align: right; font: bold 1.45rem/1.1 var(--ui-font); }
+.task .value small { font: .7rem/1.4 var(--ui-font); color: var(--muted); }
 .task .badge {
   background: transparent;
   color: var(--accent);
@@ -195,13 +195,13 @@ fieldset, .row > *, .flag-form > input { min-width: 0; }
 .table-wrap th {
   color: var(--cream);
   background: var(--wine);
-  font-family: var(--mono);
+  font-family: var(--ui-font);
 }
 .table-wrap tr:last-child td { border-bottom: 0; }
 .table-wrap tr:nth-child(even) td { background: #e9dbca80; }
 .table-wrap tr.me td { background: #f1d5ce; }
 .ledger td:nth-child(2) { overflow-wrap: anywhere; }
-.ledger td:first-child, .ledger td:last-child { font: 1rem var(--mono); font-variant-numeric: tabular-nums; }
+.ledger td:first-child, .ledger td:last-child { font: 1rem var(--ui-font); font-variant-numeric: tabular-nums; }
 [data-section="admin"] .table-wrap { margin-block: 1rem; }
 [data-section="admin"] .table-wrap td { overflow-wrap: anywhere; }
 [data-section="admin"] .table-wrap .linkbtn { padding-block: .3rem; text-align: left; }
@@ -289,9 +289,9 @@ fieldset, .row > *, .flag-form > input { min-width: 0; }
 .panel-emblem {width:48px;height:40px;object-fit:contain;flex:none}
 @media(max-width:600px){.panel-emblem{width:32px;height:30px}.header-inner{flex-wrap:wrap}.header-user{margin-left:auto}}
 
-:root {--display:Mag,Arial,sans-serif;font-family:Arial,sans-serif}
-h1,h2,h3 {font-family:Mag,Arial,sans-serif}
-.auth-paper h1{font-family:Mag,Arial,sans-serif}
+:root {--display:var(--ui-font);font-family:var(--ui-font)}
+h1,h2,h3 {font-family:var(--ui-font)}
+.auth-paper h1{font-family:var(--ui-font)}
 
 /* Shared masthead geometry and lettering from the public homepage. */
 .header .header-inner {
@@ -302,17 +302,17 @@ h1,h2,h3 {font-family:Mag,Arial,sans-serif}
 }
 .header .brand {
   display:block;
-  font:24px "CyberQuest Wordmark",Mag,Arial,sans-serif;
+  font:24px "CyberQuest Wordmark",Arial,sans-serif;
   letter-spacing:normal;
   white-space:nowrap;
 }
 .header .brand b {color:#ff4947}
 .header .panel-emblem {width:40px;height:40px;object-fit:contain}
 .header .nav {flex:initial;margin-left:auto}
-.public-nav {display:flex;align-items:center;gap:2.4vw;font:15px Arial,sans-serif}
+.public-nav {display:flex;align-items:center;gap:2.4vw;font:15px var(--ui-font)}
 .public-nav a {color:inherit;text-decoration:none}
 .public-nav a:hover {text-decoration:underline}
-.public-nav .button {display:inline-block;padding:13px 22px;font:bold 15px Arial;color:white}
+.public-nav .button {display:inline-block;padding:13px 22px;font:bold 15px var(--ui-font);color:white}
 @media(max-width:760px) {
   .header .header-inner {gap:12px}
   .header .header-user:has(.public-nav) {width:100%;margin-left:0}

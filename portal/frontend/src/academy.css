@@ -7,12 +7,12 @@
   --accent: #214e70;
   --accent-hover: #123954;
   --radius: 3px;
-  --display: Georgia, "Times New Roman", serif;
-  font-family: "Segoe UI", Arial, sans-serif;
+  --display:var(--ui-font);
+  font-family: var(--ui-font);
 }
 body { background:var(--bg); }
 h1, h2 { text-wrap: balance; }
-h1 { font-family:var(--display); font-weight:400; letter-spacing:-.043em; line-height:1.04; font-size:clamp(2.4rem,4vw,3.8rem); }
+h1 { font-family:var(--display); font-weight:700; letter-spacing:-.043em; line-height:1.04; font-size:clamp(2.4rem,4vw,3.8rem); }
 a { text-underline-offset:.2em; }
 :focus-visible { outline:2px solid #3475a7; outline-offset:3px; }
 .header { background:var(--bg); border-bottom:1px solid var(--border); }
@@ -45,7 +45,7 @@ input[type=text],input[type=email],input[type=password],input[type=tel],select,.
 .sky-plate figcaption { position:absolute; inset:auto 0 0; padding:2.6rem 1.4rem 1.2rem;
   background:linear-gradient(transparent,rgba(5,15,28,.88)); display:flex; align-items:baseline; gap:.5rem 1rem; justify-content:space-between; flex-wrap:wrap; }
 .sky-plate figcaption span { font:1.4rem var(--display); }
-.sky-plate figcaption i { font: .75rem Consolas, monospace; margin-left:.25rem; }
+.sky-plate figcaption i { font: .75rem var(--ui-font); margin-left:.25rem; }
 .sky-plate figcaption a { font-size:.68rem; color:#d5e0e8; }
 .event-facts { margin:clamp(1.6rem,4vw,3.2rem) 0 0; border-block:1px solid var(--border); display:grid; grid-template-columns:1.3fr 1fr 1fr; }
 .event-facts > div { padding:1.3rem .8rem 1.3rem 0; }
