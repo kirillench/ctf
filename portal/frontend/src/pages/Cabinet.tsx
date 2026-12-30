@@ -13,14 +13,13 @@ const date = new Intl.DateTimeFormat("ru-RU", {
 function Countdown({ event }: { event: Competition }) {
   const { refresh, receivedAt } = useSession();
   const [now, setNow] = useState(Date.now);
-  const registration = !event.tasks_visible && !event.end && !event.start;
-  const target = registration ? event.registration_end : event.end ?? (event.phase === "before" ? event.start : null);
+  const taskStart = event.task_start ?? event.start;
+  const untilStart = event.phase === "before" || (!event.start && !!taskStart);
+  const target = untilStart ? taskStart : event.end;
   const deadline = target ? receivedAt + Date.parse(target) - Date.parse(event.server_time) : 0;
-  const start = event.phase === "before" && event.start
-    ? receivedAt + Date.parse(event.start) - Date.parse(event.server_time) : 0;
   const left = Math.max(0, Math.ceil((deadline - now) / 1000));
   const expired = left === 0;
-  const resync = !registration && (expired || (!!start && now >= start));
+  const resync = expired && (!untilStart || !!event.start);
   useEffect(() => {
     if (!deadline || expired || event.phase === "after") return;
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -38,18 +37,18 @@ function Countdown({ event }: { event: Competition }) {
 
   if (event.phase === "after") return <p>Олимпиада завершена. Приём флагов закрыт.</p>;
   if (!target || !deadline) return null;
-  if (registration && expired) return <p role="status">Регистрация завершена.</p>;
+  if (!event.tasks_visible && (!untilStart || expired)) return <p role="status">Ожидаем открытия заданий организатором.</p>;
   if (expired) return <p role="status">Уточняем статус олимпиады…</p>;
   const units = [Math.floor(left / 86400), Math.floor(left / 3600) % 24, Math.floor(left / 60) % 60, left % 60];
   return <div className="mission-time">
-    {registration ? "До окончания регистрации" : event.end ? "До окончания соревнований" : "До старта"}
+    {untilStart ? "До начала выдачи заданий" : "До окончания соревнований"}
     <div role="timer">
       {units.map((value, i) => <div key={i}>
         <strong>{String(value).padStart(2, "0")}</strong>
         <span>{["дни", "часы", "минуты", "секунды"][i]}</span>
       </div>)}
     </div>
-    {registration && <span>Регистрация по 12 февраля 2027 года включительно · МСК</span>}
+    {untilStart && <span>Старт · <time dateTime={target}>{date.format(new Date(target))} МСК</time></span>}
   </div>;
 }
 
@@ -117,9 +116,10 @@ export default function Cabinet() {
   const incomplete = !status || status === "incomplete";
   const name = [p?.first_name, p?.last_name].filter(Boolean).join(" ");
   const school = p?.edu_type === "school";
-  const showResults = ready && c.phase !== "before" && p?.edu_type;
+  const showResults = me.task_access_ready && c.phase !== "before" && p?.edu_type;
   const group = p?.edu_type ? (school ? "Школьники" : "Студенты колледжей") : "После заполнения профиля";
   const action = incomplete ? ["/profile", "Заполнить профиль"]
+    : ready && !me.task_access_ready ? ["#team", "Создать команду или вступить"]
     : !showResults || !c.tasks_visible ? ["/profile", "Открыть профиль"]
     : c.phase === "after" ? ["/scoreboard", "Итоговый рейтинг"] : ["/tasks", "К заданиям"];
   return <>
@@ -134,6 +134,13 @@ export default function Cabinet() {
         <Countdown event={c} />
         {incomplete && <p>Заполните профиль для участия в олимпиаде.</p>}
         {status === "review" && <p>Организаторы проверяют ваш профиль.</p>}
+        <ul aria-label="Условия допуска к заданиям">
+          <li>Профиль · {ready ? "проверен" : incomplete ? "заполните профиль" : "ожидает проверки"}</li>
+          <li>Команда из 1–5 человек · {me.team_size >= 1 && me.team_size <= 5 ? `${me.team_size} чел., условие выполнено` : "создайте команду или вступите по приглашению"}</li>
+        </ul>
+        {ready && !me.task_access_ready && <p>{c.teams_locked
+          ? "Составы уже зафиксированы. Для допуска обратитесь к организатору."
+          : "Для допуска к заданиям нужна команда. Можно участвовать одному в команде из одного человека."}</p>}
         <Link className="btn" to={action[0]}>{action[1]} <span aria-hidden="true">→</span></Link>
       </div>
     </section>

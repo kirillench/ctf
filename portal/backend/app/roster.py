@@ -2,10 +2,18 @@
 import secrets
 from collections import defaultdict
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, func
 from sqlalchemy.orm import Session
 
 from app.models import Membership, Team
+
+
+def team_size(db: Session, participant_id: int) -> int:
+    seat = db.get(Membership, participant_id)
+    if seat is None:
+        return 0
+    return db.scalar(select(func.count()).select_from(Membership)
+                     .where(Membership.team_id == seat.team_id)) or 0
 
 
 def remove_members(db: Session, pids: list[int], *, rotate=False):

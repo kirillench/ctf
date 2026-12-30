@@ -4,7 +4,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app import competition, ctfd, server_status
+from app import competition, ctfd, server_status, roster
 from app.directory import institutions
 from app.config import settings
 from app.db import get_db
@@ -72,6 +72,7 @@ def has_pd_consent(db: Session, account_id: int) -> bool:
 
 def profile_view(db: Session, account: Account) -> dict:
     p = account.participant
+    size = roster.team_size(db, p.id) if p else 0
     missing = [label for key, label in PROFILE_FIELDS if p is None or getattr(p, key) in (None, "")]
     consent = has_pd_consent(db, account.id)
     if not consent:
@@ -96,6 +97,8 @@ def profile_view(db: Session, account: Account) -> dict:
             "pd_consent": consent,
         },
         "profile_status": p.profile_status if p else None,
+        "team_size": size,
+        "task_access_ready": bool(p and p.profile_status == ProfileStatus.ready and 1 <= size <= 5),
         "profile_missing": missing,
         "profile_progress": round(100 * (total - len(missing)) / total),
         "ctfd_ready": bool(p and p.ctfd and p.ctfd.status == CtfdStatus.created),

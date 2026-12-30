@@ -2,7 +2,7 @@ from datetime import timedelta
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import BigInteger, create_engine, event, select
+from sqlalchemy import BigInteger, create_engine, event, select, delete
 from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
@@ -84,6 +84,44 @@ def site(monkeypatch):
 def remove(client, ids, count=None):
     return client.post("/api/admin/participants/delete",
                        json={"account_ids": ids, "confirm_count": len(ids) if count is None else count})
+
+
+def test_team_is_required_before_any_task_data(site):
+    client, db, actor, calls = site
+    db.execute(delete(Membership).where(Membership.participant_id == 13))
+    db.commit()
+    actor[0] = 3
+    admission = client.get("/api/me").json()
+    assert admission["team_size"] == 0 and not admission["task_access_ready"]
+    responses = [
+        client.get("/api/tasks"), client.get("/api/tasks/1"), client.get("/api/tasks/1/files/0"),
+        client.post("/api/tasks/1/attempt", json={"flag": "test"}),
+        client.post("/api/tasks/1/hints/1/unlock"),
+    ]
+    assert all(r.status_code == 403 and r.json()["detail"]["code"] == "team_required" for r in responses)
+    assert calls == []
+    assert client.post("/api/team", json={"name": "Solo"}).status_code == 200
+    admission = client.get("/api/me").json()
+    assert admission["team_size"] == 1 and admission["task_access_ready"]
+
+
+@pytest.mark.parametrize("size", [1, 5])
+def test_team_admission_accepts_one_to_five_people(site, monkeypatch, size):
+    client, db, actor, calls = site
+    db.execute(delete(Membership).where(Membership.team_id == 1))
+    db.add(Membership(participant_id=13, team_id=1, slot=1))
+    for i in range(1, size):
+        account = Account(email=f"extra{i}@example.org", password_hash="dummy")
+        account.participant = Participant(nickname=f"extra{i}", profile_status="ready")
+        db.add(account)
+        db.flush()
+        db.add(Membership(participant_id=account.participant.id, team_id=1, slot=i+1))
+    db.commit()
+    actor[0] = 3
+    monkeypatch.setattr(ctfd, "call", lambda *a, **k: (200, {"success": True, "data": [], "tasks": [], "solves": []}))
+    admission = client.get("/api/me").json()
+    assert admission["team_size"] == size and admission["task_access_ready"]
+    assert client.get("/api/tasks").status_code == 200
 
 
 def test_single_delete_cascades_and_frees_identity(site):

@@ -53,6 +53,10 @@ def http_request():
 
 
 def test_paid_hint_is_rejected_after_finish(db, http_request, monkeypatch):
+    db.add(Team(id=1, name="Solo", name_key="solo", invite="s"*32))
+    db.flush()
+    db.add(Membership(participant_id=1, team_id=1, slot=1))
+    db.commit()
     monkeypatch.setattr(settings, "competition_start", None)
     monkeypatch.setattr(settings, "competition_end", utcnow() - timedelta(minutes=1))
     monkeypatch.setattr(ctfd, "call", lambda *a, **k: pytest.fail("Hint http_request reached CTFd after finish"))

@@ -45,6 +45,7 @@ export type Competition = {
   profile_locked: boolean;
   teams_locked: boolean;
   tasks_visible: boolean;
+  task_start?: string | null;
   registration_end: string;
   server_time: string;
 };
@@ -72,6 +73,8 @@ export type Me = {
   profile_status: "incomplete" | "review" | "ready" | null;
   profile_missing: string[];
   profile_progress: number;
+  team_size: number;
+  task_access_ready: boolean;
   ctfd_ready: boolean;
   competition: Competition;
 };

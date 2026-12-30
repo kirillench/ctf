@@ -6,7 +6,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from app import competition, ctfd, scoring
+from app import competition, ctfd, scoring, roster
 from app.db import get_db
 from app.models import Account, Membership, Participant, PointRules, ProfileStatus, Team
 from app.security import api_error, client_ip, current_account, rate_limit
@@ -32,6 +32,8 @@ def _participant_ready(account: Account, db: Session, *, scoreboard=False) -> Pa
         raise api_error(403, "profile_incomplete", "Заполните профиль, чтобы открыть задания")
     if p.profile_status == ProfileStatus.review:
         raise api_error(403, "profile_review", "Профиль на проверке у организаторов")
+    if not scoreboard and not 1 <= roster.team_size(db, p.id) <= 5:
+        raise api_error(403, "team_required", "Для допуска к заданиям создайте команду или вступите в команду из 1–5 человек")
     event = competition.info(db)
     if not scoreboard and not event["tasks_visible"]:
         raise api_error(403, "tasks_hidden", "Задания временно недоступны")

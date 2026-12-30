@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api, ApiError } from "../api";
+import { useSession } from "../session";
 import "./teams.css";
 
 type Member = { participant_id: number; nickname: string; captain: boolean; me: boolean };
@@ -9,6 +10,7 @@ const failure = (e: unknown) => e instanceof ApiError ? e.message : "Не уда
 const tokenOf = (s:string) => s.trim().match(/(?:^|#join=)([\w-]{32})$/)?.[1] ?? "";
 
 export function TeamPanel({ ready, locked, onChange }: { ready: boolean; locked: boolean; onChange: () => void }) {
+  const { refresh } = useSession();
   const [team,setTeam] = useState<Team | null>();
   const [token,setToken] = useState(() => sessionStorage.getItem(key) || "");
   const [preview,setPreview] = useState<{name:string;size:number}>();
@@ -55,7 +57,7 @@ export function TeamPanel({ ready, locked, onChange }: { ready: boolean; locked:
     try {
       const result = await api<Team | null>("/api/team" + (action === "create" ? "" : "/" + action),
         {method:"POST",body});
-      setTeam(result); setName(""); clearInvite(); onChange();
+      setTeam(result); setName(""); clearInvite(); await refresh(); onChange();
       setNotice({
         create: "Команда создана.", join: "Вы вступили в команду.", rotate: "Ссылка заменена.",
         leave: "Вы вышли из команды.", kick: "Участник исключён. Пригласительная ссылка обновлена.",
@@ -70,7 +72,7 @@ export function TeamPanel({ ready, locked, onChange }: { ready: boolean; locked:
   if (!ready && !token) return null;
   return <section className="crew" id="team">
     <div className="crew-heading"><h2>{team?.name || "Моя команда"}</h2>
-      {ready && <button className="linkbtn" disabled={busy} onClick={() => {setVersion(v=>v+1);setNotice("");onChange();}}>Обновить</button>}</div>
+      {ready && <button className="linkbtn" disabled={busy} onClick={() => {setVersion(v=>v+1);setNotice("");refresh().then(onChange).catch(e=>setError(failure(e)));}}>Обновить</button>}</div>
     {!ready ? <p>{locked ? "Приём в команды закрыт." : "Приглашение сохранено. Вы сможете принять его после заполнения и допуска профиля."}</p>
     : team ? <div className="crew-grid">
       <div><p>Состав · {team.members.length} из 5</p>
