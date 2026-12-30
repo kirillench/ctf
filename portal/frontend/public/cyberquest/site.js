@@ -66,10 +66,9 @@ if (apply) {
     const cells = clock.querySelectorAll('b');
     function updateTimer() {
       const now = Date.now() + offset;
-      if (now >= registrationEnd && apply.hasAttribute('href')) {
-        apply.removeAttribute('href');
-        apply.setAttribute('aria-disabled', 'true');
-        apply.textContent = 'Регистрация завершена';
+      if (now >= registrationEnd && apply.getAttribute('href') === '/register') {
+        apply.href = '/login';
+        apply.textContent = 'Вход';
         document.querySelectorAll('a[href="/register"]').forEach(link => link.href = '#register');
       }
       if (start > now) {
@@ -100,6 +99,7 @@ function showSection(index, focus) {
   const active = frames[index];
   frames.forEach(frame => frame.hidden = frame !== active);
   current = index;
+  document.querySelector('#nav-register').hidden = active.id === 'register';
   document.querySelectorAll('nav a').forEach(link => {
     if (link.hash === '#' + active.id) link.setAttribute('aria-current','page');
     else link.removeAttribute('aria-current');

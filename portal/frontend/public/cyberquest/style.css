@@ -12,7 +12,7 @@
 body{min-height:100svh;display:flex;flex-direction:column}
 .screen{flex:1;display:grid;position:relative;overflow:hidden;background:#23191d}
 .frame{grid-area:1/1;min-width:0;display:grid;align-items:stretch;outline:none;background:#23191d}
-.frame[hidden]{display:none}
+.frame[hidden], #nav-register[hidden]{display:none}
 .frame>.section,.frame>.inner{align-content:center}
 .frame .hero{min-height:min(560px,70svh)}
 .frame .facts{margin-top:32px;padding-inline:20px}
