@@ -1,4 +1,4 @@
-import { Countdown, date } from "./Countdown";
+import { date } from "./Countdown";
 import { Bulletins } from "./Events";
 import { TeamPanel } from "./Teams";
 import { useEffect, useState } from "react";
@@ -86,16 +86,9 @@ export default function Cabinet() {
         </div>
         <h1>{name || "Личный кабинет"}</h1>
         {p?.nickname && <p className="callsign">@{p.nickname}</p>}
-        <Countdown event={c} />
         {incomplete && <p>Заполните профиль для участия в олимпиаде.</p>}
         {status === "review" && <p>Организаторы проверяют ваш профиль.</p>}
-        <ul aria-label="Условия допуска к заданиям">
-          <li>Профиль · {ready ? "проверен" : incomplete ? "заполните профиль" : "ожидает проверки"}</li>
-          <li>Команда из 1–5 человек · {me.team_size >= 1 && me.team_size <= 5 ? `${me.team_size} чел., условие выполнено` : "создайте команду или вступите по приглашению"}</li>
-        </ul>
-        {ready && !me.task_access_ready && <p>{c.teams_locked
-          ? "Составы уже зафиксированы. Для допуска обратитесь к организатору."
-          : "Для допуска к заданиям нужна команда. Можно участвовать одному в команде из одного человека."}</p>}
+        {(!me.team_size || me.team_size > 5) && <p>Для допуска к заданиям необходимо состоять в команде</p>}
         <Link className="btn" to={action[0]}>{action[1]} <span aria-hidden="true">→</span></Link>
       </div>
     </section>
