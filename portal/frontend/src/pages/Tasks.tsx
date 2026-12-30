@@ -14,7 +14,7 @@ function points(value: number) {
 const filters = { all: "Все", unsolved: "Нерешённые", solved: "Решённые" };
 
 export default function Tasks() {
-  const { me } = useSession();
+  const { me, refresh } = useSession();
   const [tasks, setTasks] = useState<TaskSummary[] | null>(null);
   const [error, setError] = useState("");
   const [hasTeam,setHasTeam] = useState(false);
@@ -27,8 +27,13 @@ export default function Tasks() {
   useEffect(() => {
     api<{ tasks: TaskSummary[]; has_team:boolean; rates:number[] }>("/api/tasks")
       .then(r => {setTasks(r.tasks);setHasTeam(r.has_team);setRates(r.rates);})
-      .catch(e => setError(e instanceof ApiError ? e.message : "Ошибка сети"));
-  }, []);
+      .catch(e => {
+        setError(e instanceof ApiError ? e.message : "Ошибка сети");
+        if (e instanceof ApiError && ["tasks_hidden", "not_started"].includes(e.code)) {
+          refresh().catch(() => undefined);
+        }
+      });
+  }, [refresh]);
 
   function change(key: string, value: string) {
     const next = new URLSearchParams(params);

@@ -10,7 +10,7 @@ import "./files.css";
 type AttemptResult = { status: string; message: string };
 
 export default function Task() {
-  const { me } = useSession();
+  const { me, refresh } = useSession();
   const { id } = useParams();
   const { search } = useLocation();
   const back = { pathname: "/tasks", search };
@@ -23,8 +23,13 @@ export default function Task() {
   const load = useCallback(() => {
     api<TaskDetail>(`/api/tasks/${id}`)
       .then(setTask)
-      .catch((e) => setError(e instanceof ApiError ? e.message : "Ошибка сети"));
-  }, [id]);
+      .catch(e => {
+        setError(e instanceof ApiError ? e.message : "Ошибка сети");
+        if (e instanceof ApiError && ["tasks_hidden", "not_started"].includes(e.code)) {
+          refresh().catch(() => undefined);
+        }
+      });
+  }, [id, refresh]);
 
   useEffect(load, [load]);
 

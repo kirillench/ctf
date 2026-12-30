@@ -6,6 +6,7 @@ import AuthForm, { AuthLayout } from "./pages/Auth";
 import Landing from "./pages/Landing";
 import Forgot from "./pages/Forgot";
 import Cabinet from "./pages/Cabinet";
+import { TaskOpening } from "./pages/Countdown";
 import ProfilePage from "./pages/Profile";
 import Tasks from "./pages/Tasks";
 import Task from "./pages/Task";
@@ -62,10 +63,10 @@ function Header() {
         {me && !me.must_change_password && (
           <nav className={isStaff ? "nav" : "nav participant-nav"} aria-label="Разделы платформы">
             {!isStaff && <NavLink to="/cabinet"><SectionIcon name="cabinet" />Кабинет</NavLink>}
-            {!isStaff && me.task_access_ready && me.competition.tasks_visible && <NavLink to="/tasks"><SectionIcon name="tasks" />Задания</NavLink>}
+            {!isStaff && (me.task_access_ready || !me.competition.tasks_visible || me.competition.phase === "before") && <NavLink to="/tasks"><SectionIcon name="tasks" />Задания</NavLink>}
             {!isStaff && ready && <NavLink to="/scoreboard"><SectionIcon name="scoreboard" />Рейтинг</NavLink>}
             {!isStaff && !ready && <>
-              {me.competition.tasks_visible && <span className="mobile-unavailable" aria-disabled="true"><SectionIcon name="tasks" />Задания</span>}
+              {me.competition.tasks_visible && me.competition.phase !== "before" && <span className="mobile-unavailable" aria-disabled="true"><SectionIcon name="tasks" />Задания</span>}
               <span className="mobile-unavailable" aria-disabled="true"><SectionIcon name="scoreboard" />Рейтинг</span>
             </>}
             {!isStaff && <NavLink to="/profile"><SectionIcon name="profile" />Профиль</NavLink>}
@@ -116,7 +117,9 @@ function Private({ children, staff, tasks }: { children: ReactNode; staff?: bool
   if (!me) return <Navigate to="/login" replace />;
   if (me.must_change_password) return <Navigate to="/password" replace />;
   if (staff && me.role === "participant") return <Navigate to="/cabinet" replace />;
-  if (tasks && !me.competition.tasks_visible) return <Navigate to="/cabinet" replace />;
+  if (tasks && (!me.competition.tasks_visible || me.competition.phase === "before")) {
+    return <TaskOpening event={me.competition} />;
+  }
   if (tasks && !me.task_access_ready) return <Navigate to="/cabinet#team" replace />;
   return <>{children}</>;
 }
