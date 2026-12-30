@@ -92,7 +92,7 @@ export function TeamPanel({ ready, locked, onChange }: { ready: boolean; locked:
           <div className="crew-actions"><button className="btn" onClick={share}>Скопировать</button>
             <button disabled={busy} className="linkbtn" onClick={()=>submit("rotate")}>Заменить ссылку</button></div>
         </> : <p>{locked ? "Состав команды зафиксирован." : team.members.length === 5 ? "Команда в полном составе." : "Ссылку для новых участников выдаёт капитан."}</p>}
-        {!locked && <p>Состав можно менять до назначенного старта. Если старт не задан, изменения доступны до финиша.</p>}
+        {!locked && <p>Состав команды возможно изменять до момента открытия заданий.</p>}
         <p>Каждое задание засчитывается один раз. Баллы получает автор первого верного ответа в команде.</p>
       </div>
     </div> : team === undefined ? !error && <p>Загружаем состав…</p> : locked ? <p>Приём в команды закрыт. Обратитесь к организатору.</p> : <>
