@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, ApiError, type TaskSummary } from "../api";
 import { Alert, Spinner } from "../components/ui";
 import { useSession } from "../session";
+import { isTaskOpeningError, TaskOpening } from "./Countdown";
 import "./files.css";
 
 const plural = new Intl.PluralRules("ru");
@@ -14,9 +15,10 @@ function points(value: number) {
 const filters = { all: "Все", unsolved: "Нерешённые", solved: "Решённые" };
 
 export default function Tasks() {
-  const { me, refresh } = useSession();
+  const { me } = useSession();
   const [tasks, setTasks] = useState<TaskSummary[] | null>(null);
   const [error, setError] = useState("");
+  const [waitingForOpening, setWaitingForOpening] = useState(false);
   const [hasTeam,setHasTeam] = useState(false);
   const [rates,setRates] = useState<number[]>([]);
   const [params, setParams] = useSearchParams();
@@ -24,16 +26,25 @@ export default function Tasks() {
   const filter = status === "solved" || status === "unsolved" ? status : "all";
   const category = params.get("category") ?? "";
 
-  useEffect(() => {
+  const load = useCallback(() => {
     api<{ tasks: TaskSummary[]; has_team:boolean; rates:number[] }>("/api/tasks")
-      .then(r => {setTasks(r.tasks);setHasTeam(r.has_team);setRates(r.rates);})
+      .then(r => {
+        setTasks(r.tasks);
+        setHasTeam(r.has_team);
+        setRates(r.rates);
+        setWaitingForOpening(false);
+        setError("");
+      })
       .catch(e => {
-        setError(e instanceof ApiError ? e.message : "Ошибка сети");
-        if (e instanceof ApiError && ["tasks_hidden", "not_started"].includes(e.code)) {
-          refresh().catch(() => undefined);
+        if (isTaskOpeningError(e)) {
+          setWaitingForOpening(true);
+          return;
         }
+        setWaitingForOpening(false);
+        setError(e instanceof ApiError ? e.message : "Ошибка сети");
       });
-  }, [refresh]);
+  }, []);
+  useEffect(load, [load]);
 
   function change(key: string, value: string) {
     const next = new URLSearchParams(params);
@@ -42,6 +53,7 @@ export default function Tasks() {
     setParams(next, { replace: true });
   }
 
+  if (waitingForOpening && me) return <TaskOpening event={me.competition} onOpen={load} />;
   if (error) return <Alert kind="err">{error}</Alert>;
   if (!tasks) return <Spinner />;
   const solved = tasks.filter(t => t.solved);

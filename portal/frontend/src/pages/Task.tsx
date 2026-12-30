@@ -4,32 +4,40 @@ import DOMPurify from "dompurify";
 import { api, ApiError, type TaskDetail } from "../api";
 import { Alert, Spinner } from "../components/ui";
 import { useSession } from "../session";
+import { isTaskOpeningError, TaskOpening } from "./Countdown";
 
 import "./files.css";
 
 type AttemptResult = { status: string; message: string };
 
 export default function Task() {
-  const { me, refresh } = useSession();
+  const { me } = useSession();
   const { id } = useParams();
   const { search } = useLocation();
   const back = { pathname: "/tasks", search };
   const [task, setTask] = useState<TaskDetail | null>(null);
   const [error, setError] = useState("");
+  const [waitingForOpening, setWaitingForOpening] = useState(false);
   const [flag, setFlag] = useState("");
   const [result, setResult] = useState<AttemptResult | null>(null);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(() => {
     api<TaskDetail>(`/api/tasks/${id}`)
-      .then(setTask)
+      .then(task => {
+        setTask(task);
+        setWaitingForOpening(false);
+        setError("");
+      })
       .catch(e => {
-        setError(e instanceof ApiError ? e.message : "Ошибка сети");
-        if (e instanceof ApiError && ["tasks_hidden", "not_started"].includes(e.code)) {
-          refresh().catch(() => undefined);
+        if (isTaskOpeningError(e)) {
+          setWaitingForOpening(true);
+          return;
         }
+        setWaitingForOpening(false);
+        setError(e instanceof ApiError ? e.message : "Ошибка сети");
       });
-  }, [id, refresh]);
+  }, [id]);
 
   useEffect(load, [load]);
 
@@ -60,6 +68,7 @@ export default function Task() {
     }
   }
 
+  if (waitingForOpening && me) return <TaskOpening event={me.competition} onOpen={load} />;
   if (error) return <><Alert kind="err">{error}</Alert><Link to={back}>← К заданиям</Link></>;
   if (!task) return <Spinner />;
 

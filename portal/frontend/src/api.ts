@@ -18,6 +18,7 @@ export async function api<T = unknown>(path: string, options: { method?: string;
     method,
     signal: options.signal,
     credentials: "same-origin",
+    cache: "no-store",
     headers: {
       // Без этого заголовка backend отклоняет изменяющие запросы (защита от CSRF)
       "X-Requested-With": "portal",

@@ -8,6 +8,8 @@
 .case-hero .btn { display: inline-flex; gap: 28px; align-items: center; }
 .case-hero .btn span { font: 22px/1 Arial; }
 .mission-time { margin: 22px 0; }
+.task-opening { text-align: center; }
+.task-opening .mission-time [role=timer] { width: fit-content; max-width: 100%; margin-inline: auto; }
 .mission-time [role=timer] { display: flex; margin-top: 8px; gap: clamp(16px,2.4vw,36px); }
 .mission-time strong, .result-strip dd { font: 400 clamp(27px,3vw,40px)/1.15 Mag,Arial; font-variant-numeric: tabular-nums; }
 .mission-time span { display: block; font-size: 14px; color: #dfcbc3; }
