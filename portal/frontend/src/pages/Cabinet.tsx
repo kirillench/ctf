@@ -13,9 +13,8 @@ const date = new Intl.DateTimeFormat("ru-RU", {
 function Countdown({ event }: { event: Competition }) {
   const { refresh, receivedAt } = useSession();
   const [now, setNow] = useState(Date.now);
-  const taskStart = event.task_start ?? event.start;
-  const untilStart = event.phase === "before" || (!event.start && !!taskStart);
-  const target = untilStart ? taskStart : event.end;
+  const untilStart = event.phase === "before" || (!event.start && !!event.task_start);
+  const target = untilStart ? event.task_start : event.end;
   const deadline = target ? receivedAt + Date.parse(target) - Date.parse(event.server_time) : 0;
   const left = Math.max(0, Math.ceil((deadline - now) / 1000));
   const expired = left === 0;
@@ -36,12 +35,12 @@ function Countdown({ event }: { event: Competition }) {
   }, [deadline, resync, event.phase, refresh]);
 
   if (event.phase === "after") return <p>Олимпиада завершена. Приём флагов закрыт.</p>;
-  if (!target || !deadline) return null;
   if (!event.tasks_visible && (!untilStart || expired)) return <p role="status">Ожидаем открытия заданий организатором.</p>;
+  if (!target || !deadline) return null;
   if (expired) return <p role="status">Уточняем статус олимпиады…</p>;
   const units = [Math.floor(left / 86400), Math.floor(left / 3600) % 24, Math.floor(left / 60) % 60, left % 60];
   return <div className="mission-time">
-    {untilStart ? "До начала выдачи заданий" : "До окончания соревнований"}
+    {untilStart ? "До начала решения заданий" : "До окончания соревнований"}
     <div role="timer">
       {units.map((value, i) => <div key={i}>
         <strong>{String(value).padStart(2, "0")}</strong>

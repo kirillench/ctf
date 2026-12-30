@@ -45,7 +45,7 @@ export type Competition = {
   profile_locked: boolean;
   teams_locked: boolean;
   tasks_visible: boolean;
-  task_start?: string | null;
+  task_start: string | null;
   registration_end: string;
   server_time: string;
 };

@@ -55,25 +55,36 @@ const competition = fetch('/api/competition', { cache: 'no-store' })
   .then(event => event && { ...event, receivedAt: Date.now() })
   .catch(() => null);
 const apply = document.querySelector('#apply');
+const eventStart = document.querySelector('#event-start');
 if (apply) {
-  let deadline = Date.parse('2027-02-13T00:00:00+03:00');
-  function updateTimer() {
-    const seconds = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
-    const values = [Math.floor(seconds / 86400), Math.floor(seconds / 3600) % 24, Math.floor(seconds / 60) % 60, seconds % 60];
-    document.querySelectorAll('.clock b').forEach((cell, i) => cell.textContent = String(values[i]).padStart(2, '0'));
-    if (Date.now() >= deadline) {
-      apply.removeAttribute('href');
-      apply.setAttribute('aria-disabled', 'true');
-      apply.textContent = 'Регистрация завершена';
-      document.querySelectorAll('a[href="/register"]').forEach(link => link.href = '#register');
-    }
-  }
   competition.then(event => {
-    if (event?.registration_end && event.server_time) {
-      deadline = event.receivedAt + Date.parse(event.registration_end) - Date.parse(event.server_time);
+    const offset = event?.server_time ? Date.parse(event.server_time) - event.receivedAt : 0;
+    const registrationEnd = Date.parse(event?.registration_end ?? '2027-02-13T00:00:00+03:00');
+    const start = Date.parse(event ? event.task_start : eventStart.dateTime);
+    const clock = document.querySelector('.clock');
+    const label = document.querySelector('#task-countdown');
+    const cells = clock.querySelectorAll('b');
+    function updateTimer() {
+      const now = Date.now() + offset;
+      if (now >= registrationEnd && apply.hasAttribute('href')) {
+        apply.removeAttribute('href');
+        apply.setAttribute('aria-disabled', 'true');
+        apply.textContent = 'Регистрация завершена';
+        document.querySelectorAll('a[href="/register"]').forEach(link => link.href = '#register');
+      }
+      if (start > now) {
+        const seconds = Math.ceil((start - now) / 1000);
+        const values = [Math.floor(seconds / 86400), Math.floor(seconds / 3600) % 24, Math.floor(seconds / 60) % 60, seconds % 60];
+        cells.forEach((cell, i) => cell.textContent = String(values[i]).padStart(2, '0'));
+      } else {
+        clock.style.display = 'none';
+        label.textContent = event?.end && now >= Date.parse(event.end) ? 'Олимпиада завершена'
+          : event?.tasks_visible ? 'Решение заданий началось' : 'Ожидаем открытия заданий';
+        if (now >= registrationEnd) clearInterval(timer);
+      }
     }
+    const timer = setInterval(updateTimer, 1000);
     updateTimer();
-    setInterval(updateTimer, 1000);
   });
 }
 
@@ -145,7 +156,6 @@ screenArea.addEventListener('touchend', e => {
 }, {passive:true});
 showSection(selectedIndex(), false);
 
-const eventStart = document.querySelector('#event-start');
 if (eventStart) {
   const formatEvent = new Intl.DateTimeFormat('ru-RU', {
     timeZone: 'Europe/Moscow', day: '2-digit', month: '2-digit', year: 'numeric',
@@ -154,9 +164,9 @@ if (eventStart) {
   competition
     .then(event => {
       if (!event) return;
-      if (event.start) {
-        eventStart.dateTime = event.start;
-        eventStart.textContent = formatEvent.format(new Date(event.start)) + ' МСК';
+      if (event.task_start) {
+        eventStart.dateTime = event.task_start;
+        eventStart.textContent = formatEvent.format(new Date(event.task_start)) + ' МСК';
       }
       if (event.end) {
         const finish = document.createElement('div');
